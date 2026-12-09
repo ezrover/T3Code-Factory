@@ -1,0 +1,5 @@
+.archive/
+.agents/
+hooks.windows.rendered.json
+pilot-records/
+.privacy-blocklist.txt

@@ -1,0 +1,3 @@
+factory/tests/*.sh text eol=lf
+plan/STATUS.md text eol=lf
+.githooks/* text eol=lf
