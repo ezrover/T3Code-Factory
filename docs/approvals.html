@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approvals | T3Code-Factory</title>
+<meta name="description" content="Where questions appear and what each one decides.">
+<meta property="og:title" content="Approvals | T3Code-Factory">
+<meta property="og:description" content="Where questions appear and what each one decides.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html" aria-current="page">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="answering-the-factory">Answering the Factory</h1>
+<h2 id="answering-the-factorys-questions">Answering the Factory's
+questions</h2>
+<p>Every goal stops at <code>gate-plan</code> before any agent starts,
+and at <code>gate-accept</code> before anything is merged. You can
+answer in any of three places:</p>
+<ul>
+<li><p><strong>A thread in your project's sidebar.</strong> While a
+question waits, the Factory opens a thread titled
+<code>Needs approval (&lt;gate&gt;): &lt;goal&gt;</code>. It shows what
+you're deciding (the plan's packages, scopes and checks, or the changes
+and any clash with your uncommitted work) and records your answer. Turn
+this off with <code>gates.approvalThread: false</code>.</p></li>
+<li><p><strong>The Workflows screen.</strong> Press <code>Cmd+K</code>
+(macOS) or <code>Ctrl+K</code> (Windows and Linux) and choose
+<strong>Open workflows</strong>. Questions are under <strong>Needs
+you</strong>; every run is under <strong>All runs</strong>.</p></li>
+<li><p><strong>The terminal:</strong></p>
+<pre class="sh"><code>t3 workflow questions                                                             # what is waiting
+t3 workflow signal &#39;{&quot;choice&quot;:&quot;Approve&quot;}&#39; --run &lt;run-id&gt; --wait gate-plan          # approve the plan
+t3 workflow signal &#39;{&quot;choice&quot;:&quot;Reject&quot;,&quot;reason&quot;:&quot;...&quot;}&#39; --run &lt;run-id&gt; --wait gate-plan
+node factory/runs.mjs                                                             # one-page status</code></pre></li>
+</ul>
+<h2 id="questions-the-factory-asks">Questions the Factory asks</h2>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Gate</th>
+<th>Kind</th>
+<th>When</th>
+<th>Choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gate-plan</code></td>
+<td><code>factory.plan</code></td>
+<td>Before any agent builds</td>
+<td>Approve / Reject (reason). An approval is refused as stale if the
+plan file changed after the question was asked.</td>
+</tr>
+<tr>
+<td><code>gate-launch-&lt;step&gt;</code></td>
+<td><code>factory.launch</code></td>
+<td>An agent couldn't be started, or its thread can't be found</td>
+<td>Retry / Stop (reason)</td>
+</tr>
+<tr>
+<td><code>gate-accept</code>, <code>gate-accept-c2</code>,
+<code>-c3</code>…</td>
+<td><code>factory.accept</code></td>
+<td>After verification and the integration check</td>
+<td>Accept / Reject (reason)</td>
+</tr>
+<tr>
+<td><code>gate-merge-&lt;n&gt;</code></td>
+<td><code>factory.merge</code></td>
+<td>Git couldn't merge into the base branch</td>
+<td>Retry / Stop (reason). The full git message is shown. Nothing is
+forced or deleted.</td>
+</tr>
+<tr>
+<td><code>gate-push</code></td>
+<td><code>factory.push</code></td>
+<td>After a merge, when <code>remote</code> is set</td>
+<td>Push / Hold (reason)</td>
+</tr>
+<tr>
+<td><code>gate-release</code></td>
+<td><code>factory.release</code></td>
+<td>After a push</td>
+<td>Ship / Hold (reason). Authorizes nothing.</td>
+</tr>
+<tr>
+<td><code>gate-improve-&lt;n&gt;</code></td>
+<td><code>factory.improve</code></td>
+<td>The self-improvement fix failed or left items open</td>
+<td>Retry / Retry with another reviewer / Skip (reason)</td>
+</tr>
+</tbody>
+</table></div>
+<p>A question left unanswered is asked once more, as
+<code>&lt;gate&gt;-reminder</code>, after
+<code>limits.reminderMinutes</code> (24 hours by default). It then waits
+with no time limit. With <code>gates.approvalThread</code> on, each
+waiting question also opens a
+<code>Needs approval (&lt;gate&gt;): &lt;goal&gt;</code> thread in the
+project. If that thread fails to open, check the run log and answer in
+<strong>Workflows → Needs you</strong>.</p>
+</article>
+    <div class="pager"><a href="how-it-works.html"><small>Previous</small>How a run works</a><a class="next" href="branches.html"><small>Next</small>Branches and stopping</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="approvals.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#answering-the-factorys-questions">Answering the Factory's
+questions</a><a href="#questions-the-factory-asks">Questions the Factory asks</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

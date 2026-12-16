@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting | T3Code-Factory</title>
+<meta name="description" content="Fix a stuck start, upgrade or remove.">
+<meta property="og:title" content="Troubleshooting | T3Code-Factory">
+<meta property="og:description" content="Fix a stuck start, upgrade or remove.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html" aria-current="page">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="troubleshooting-and-upgrades">Troubleshooting and upgrades</h1>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Why, and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Workflows isn't in T3 Code</td>
+<td>Turn on <strong>Settings → Labs → Workflows</strong> for the
+environment you're viewing, then reload T3 Code.</td>
+</tr>
+<tr>
+<td><code>t3 workflow</code> isn't a command</td>
+<td>The <code>t3</code> on your PATH is too old. Use the <a
+href="commands.html#using-the-desktop-apps-cli">desktop app's
+CLI</a>.</td>
+</tr>
+<tr>
+<td>"another goal is active in this project"</td>
+<td>Only one goal runs per project. Wait for it to finish, or cancel
+it.</td>
+</tr>
+<tr>
+<td>A start is refused because of uncommitted changes</td>
+<td>Commit or stash your changes to tracked files. The Factory never
+stashes or discards them for you.</td>
+</tr>
+<tr>
+<td>A start is refused because a <code>factory/*</code> branch
+exists</td>
+<td>A previous goal left unmerged work. Merge it into your base branch
+or delete it yourself
+(<code>git branch -D factory/&lt;goal&gt;/main</code>), then start
+again.</td>
+</tr>
+<tr>
+<td>The run paused at <code>factory.merge</code></td>
+<td>Git couldn't merge (a conflict, uncommitted work in the way, a moved
+base or a failing check). Fix the cause shown, then choose
+<strong>Retry</strong>, or <strong>Stop</strong>.</td>
+</tr>
+<tr>
+<td>A launch is refused for its runtime mode</td>
+<td>The project's mode in T3 Code is higher than the one approved. See
+<a href="settings.html#runtime-modes-and-full-access">Runtime
+modes</a>.</td>
+</tr>
+<tr>
+<td>An automatic start was skipped</td>
+<td><code>node factory/runs.mjs</code> lists the reason: outside the
+window, owner not idle, usage reserve, stale approval, or another active
+goal.</td>
+</tr>
+<tr>
+<td><code>.factory.json</code> changes have no effect</td>
+<td>Commit them on the default branch.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="upgrading-and-removing">Upgrading and removing</h2>
+<ul>
+<li><strong>Upgrade:</strong> pull the Factory checkout, then run
+<code>node factory/install.mjs install</code> again. Finish active runs
+before upgrading. The installer checks for local edits before replacing
+workflows and helpers. Save any edits you want to keep before using
+<code>--force</code>. The installer refreshes the generated
+<code>source.mjs</code> pointer and removes obsolete files it owns.</li>
+<li><strong>A file the Factory didn't install</strong> (for example your
+own <code>factory.ts</code>) blocks the install unless you add
+<code>--force</code>.</li>
+<li><strong>Remove:</strong>
+<code>node factory/install.mjs uninstall</code> removes only the files
+in the manifest that you haven't edited (<code>--force</code> removes
+edited ones too). It leaves <code>.factory.json</code>, records,
+branches and T3 project settings alone. Stop active runs first, and use
+the same <code>--home</code> or <code>T3CODE_WORKFLOWS</code> you
+installed with.</li>
+</ul>
+</article>
+    <div class="pager"><a href="self-improvement.html"><small>Previous</small>Self-improvement</a><a class="next" href="faq.html"><small>Next</small>FAQ</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="troubleshooting.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#troubleshooting">Troubleshooting</a><a href="#upgrading-and-removing">Upgrading and removing</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

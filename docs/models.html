@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models and hardware | T3Code-Factory</title>
+<meta name="description" content="Which models the Factory uses and why.">
+<meta property="og:title" content="Models and hardware | T3Code-Factory">
+<meta property="og:description" content="Which models the Factory uses and why.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html" aria-current="page">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="models-and-hardware">Models and hardware</h1>
+<p>The Factory runs no model of its own. Its agents are ordinary T3 Code
+threads that use the providers you have set up, so your computer's
+memory and processor matter only for T3 Code and your project's own
+build and tests.</p>
+<h2 id="which-model-does-each-role-use">Which model does each role
+use?</h2>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Role</th>
+<th>Default</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Authors and planners</td>
+<td>The provider, model, effort and access of the thread you start
+from</td>
+<td>One choice, made where you already make it.</td>
+</tr>
+<tr>
+<td>Verifiers</td>
+<td>A fresh thread on the same provider and model</td>
+<td>It works with a single provider. The verifier can share the author's
+blind spots, so verdicts are labelled self-review.</td>
+</tr>
+<tr>
+<td>Closing reviewer</td>
+<td>Another provider: Codex <code>gpt-6.2-sol</code> for Claude and
+Antigravity runs, Claude <code>claude-sonnet-5-5</code> for Codex runs,
+medium effort</td>
+<td>A second model family looks for what the first one misses.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model names are defaults in the settings. Check that they exist
+in your T3 Code.</p>
+<h2 id="what-should-i-change-if-i-have-more-budget-or-providers">What
+should I change if I have more budget or providers?</h2>
+<p>These are settings in <a
+href="settings.html#settings-factoryjson"><code>.factory.json</code></a>.
+Their effect on quality has not been measured.</p>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Setting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Verify with another model family</td>
+<td><code>verification.crossFamily: "prefer"</code></td>
+</tr>
+<tr>
+<td>Add a third verifier that audits the diff</td>
+<td><code>verification.swarmLanes: 3</code></td>
+</tr>
+<tr>
+<td>Add an agent that tries to break the change</td>
+<td><code>quality.adversary: true</code></td>
+</tr>
+<tr>
+<td>Compare several plans</td>
+<td><code>quality.planners: 3</code></td>
+</tr>
+<tr>
+<td>Spend less</td>
+<td>Keep the defaults, and set a cheaper
+<code>verifiers.model</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-does-the-computer-need">What does the computer need?</h2>
+<p>Git, Node 22 or newer and T3 Code with Workflows. It must stay awake
+with T3 Code running, because runs advance only then.</p>
+</article>
+    <div class="pager"><a href="settings.html"><small>Previous</small>Settings</a><a class="next" href="commands.html"><small>Next</small>Commands</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="models.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#which-model-does-each-role-use">Which model does each role
+use?</a><a href="#what-should-i-change-if-i-have-more-budget-or-providers">What
+should I change if I have more budget or providers?</a><a href="#what-does-the-computer-need">What does the computer need?</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

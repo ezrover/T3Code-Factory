@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commands | T3Code-Factory</title>
+<meta name="description" content="Every command and flag.">
+<meta property="og:title" content="Commands | T3Code-Factory">
+<meta property="og:description" content="Every command and flag.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html" aria-current="page">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="commands">Commands</h1>
+<p>Run these from the Factory checkout. Commands that call T3 Code take
+<code>--t3 &lt;path&gt;</code> when the <code>t3</code> on your PATH is
+too old.</p>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Task</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Install or upgrade the workflows</td>
+<td><code>node factory/install.mjs install [--home &lt;user home&gt;] [--force]</code></td>
+</tr>
+<tr>
+<td>Remove them</td>
+<td><code>node factory/install.mjs uninstall [--home &lt;user home&gt;] [--force]</code></td>
+</tr>
+<tr>
+<td>Set up a project</td>
+<td><code>node factory/install.mjs setup --project &lt;repo&gt; [--project-id &lt;id&gt;] [--runtime-mode &lt;mode&gt;] [--agents-repo &lt;folder&gt;]</code>
+(see <a href="get-started.html#setup">INSTALL.md</a>)</td>
+</tr>
+<tr>
+<td>Start a goal from a thread</td>
+<td><code>node factory/start.mjs goal.json --thread &lt;thread id&gt; [--t3 &lt;path&gt;] [--base-dir &lt;T3 home&gt;]</code>.
+Agents use that thread's provider, model, effort and runtime mode, and
+report to it. It sets the project's runtime mode in T3 Code to match,
+and warns if <code>.factory.json</code> has uncommitted changes.</td>
+</tr>
+<tr>
+<td>Check a goal offline</td>
+<td><code>node factory/start.mjs goal.json --check</code> checks
+required fields, package dependencies and criterion coverage. It prints
+the package order without contacting T3 Code or changing settings. It
+cannot verify provider access, the checkout or packages that planners
+have yet to write.</td>
+</tr>
+<tr>
+<td>Start a goal directly</td>
+<td><code>t3 workflow start factory --input '&lt;goal JSON&gt;' --key &lt;unique key&gt;</code></td>
+</tr>
+<tr>
+<td>See what's waiting for you</td>
+<td><code>t3 workflow questions</code>, or <strong>Open workflows →
+Needs you</strong> in T3 Code</td>
+</tr>
+<tr>
+<td>Answer a question</td>
+<td><code>t3 workflow signal '{"choice":"Approve"}' --run &lt;run id&gt; --wait &lt;gate id&gt;</code>.
+A choice that needs a reason:
+<code>'{"choice":"Reject","reason":"..."}'</code></td>
+</tr>
+<tr>
+<td>One-page status of every run</td>
+<td><code>node factory/runs.mjs [--out &lt;file&gt;] [--limit &lt;n&gt;]</code>.
+Sections: Needs you, Running or waiting, Paused (with the reason),
+Skipped (with the reason), Other states, Ended. <code>--limit</code> is
+100 by default (1–500).</td>
+</tr>
+<tr>
+<td>Inspect runs</td>
+<td><code>t3 workflow list [--status skipped]</code>,
+<code>t3 workflow show &lt;run id&gt;</code></td>
+</tr>
+<tr>
+<td>Stop a goal</td>
+<td><code>t3 workflow cancel &lt;run id&gt; --reason '&lt;why&gt;'</code>,
+then
+<code>node factory/stop.mjs &lt;goalId&gt; --project &lt;repo&gt; [--folder &lt;records folder&gt;]</code>
+(see <a href="branches.html#stopping-a-goal">Stopping a goal</a>)</td>
+</tr>
+<tr>
+<td>Approve a recurring or webhook template</td>
+<td><code>node factory/approve.mjs &lt;template&gt; [--t3 &lt;path&gt;] [--base-dir &lt;T3 home&gt;]</code>
+(see <a
+href="automation.html#recurring-and-webhook-goals">INSTALL.md</a>)</td>
+</tr>
+<tr>
+<td>Manage project monitors</td>
+<td><code>node factory/monitor.mjs add &lt;config.json&gt; [--apply-mode]</code>,
+<code>list</code>, <code>enable &lt;name&gt;</code>,
+<code>disable &lt;name&gt;</code>, <code>remove &lt;name&gt;</code>,
+<code>run-now</code> (see <a
+href="automation.html#project-monitor">INSTALL.md</a>)</td>
+</tr>
+<tr>
+<td>Judge a proposed change to your rules repository</td>
+<td><code>node factory/evaluate-proposal.mjs &lt;cases.mjs&gt; --goal-dir &lt;goal records folder&gt; --agents &lt;rules repository&gt;</code>.
+Writes <code>proposals/&lt;name&gt;.json</code>; exit code 0 means it
+can be adopted.</td>
+</tr>
+<tr>
+<td>Run the unit tests</td>
+<td><code>node --test factory/tests/unit/*.test.mjs</code></td>
+</tr>
+<tr>
+<td>Privacy gate</td>
+<td><code>node factory/scripts/privacy-gate.mjs --install-hooks</code>
+(checks every commit, commit message and push, including PDF text),
+<code>--repo</code> (working tree, history and git identity),
+<code>--staged</code>, <code>--all-commits</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>T3 home folder: <code>--base-dir</code>, then
+<code>T3CODE_HOME</code>, then <code>~/.t3</code>. <code>install</code>
+takes <code>--home &lt;user home&gt;</code> instead, and
+<code>stop.mjs</code> and <code>runs.mjs</code> always use the
+<code>t3</code> CLI's own home.</p>
+<h2 id="using-the-desktop-apps-cli">Using the desktop app's CLI</h2>
+<p>If <code>t3 workflow --help</code> fails, the <code>t3</code> on your
+PATH is older than your desktop app. Use the app's own CLI.</p>
+<ul>
+<li><p><strong>Windows</strong> (desktop app):</p>
+<pre class="sh"><code>export ELECTRON_RUN_AS_NODE=1
+APP=&quot;$LOCALAPPDATA/Programs/t3code/T3 Code (Nightly).exe&quot;
+BIN=&quot;$(cygpath -w &quot;$LOCALAPPDATA&quot;)\\Programs\\t3code\\resources\\server.asar\\apps\\server\\dist\\bin.mjs&quot;
+&quot;$APP&quot; &quot;$BIN&quot; workflow questions
+&quot;$APP&quot; factory/start.mjs goal.json --thread &lt;thread id&gt; --t3 &quot;$BIN&quot;</code></pre></li>
+<li><p><strong>macOS:</strong> <code>~/.local/bin/t3</code> provides
+<code>t3 workflow</code>. Otherwise pass
+<code>--t3 "/Applications/T3 Code (Nightly).app/Contents/Resources/app.asar/apps/server/dist/bin.mjs"</code>.</p></li>
+</ul>
+</article>
+    <div class="pager"><a href="models.html"><small>Previous</small>Models and hardware</a><a class="next" href="self-improvement.html"><small>Next</small>Self-improvement</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="commands.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#using-the-desktop-apps-cli">Using the desktop app's CLI</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ | T3Code-Factory</title>
+<meta name="description" content="Short answers to common questions.">
+<meta property="og:title" content="FAQ | T3Code-Factory">
+<meta property="og:description" content="Short answers to common questions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html" aria-current="page">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="faq">FAQ</h1>
+<h2 id="can-it-merge-or-push-without-asking-me">Can it merge or push
+without asking me?</h2>
+<p>A merge happens after you accept the result. A push happens only when
+the goal file names a <code>remote</code> and you choose
+<strong>Push</strong>. The Factory opens draft pull requests and never
+marks one ready or merges it.</p>
+<p>With Full access, agents can run any command and can answer the
+Factory's own questions. Use a restricted mode if a person must approve
+each plan and acceptance. See <a
+href="settings.html#runtime-modes-and-full-access">runtime
+modes</a>.</p>
+<h2 id="can-i-run-two-goals-at-once">Can I run two goals at once?</h2>
+<p>One goal can be active per project. Goals in different projects can
+run at the same time.</p>
+<h2 id="does-it-use-git-worktrees">Does it use git worktrees?</h2>
+<p>No. Each goal works on one branch,
+<code>factory/&lt;goal&gt;/main</code>, in your project folder.</p>
+<h2 id="what-happens-to-my-uncommitted-work">What happens to my
+uncommitted work?</h2>
+<p>A goal won't start, switch branches or run its integration check
+while tracked files have uncommitted changes. The Factory never stashes
+or discards them.</p>
+<h2 id="is-the-verifier-a-different-model">Is the verifier a different
+model?</h2>
+<p>By default the verifier is a fresh agent on the same provider as the
+author, so it can share the author's blind spots. Every such verdict is
+labelled self-review. Set <code>verification.crossFamily</code> to
+verify with another provider. See <a
+href="settings.html#settings-factoryjson">settings</a>.</p>
+<h2 id="how-do-i-stop-a-goal">How do I stop a goal?</h2>
+<p>Cancel the run, then stop the agent threads it lists. A cancelled
+goal keeps its branch, commits and records. See <a
+href="branches.html#stopping-a-goal">stopping a goal</a>.</p>
+<h2 id="does-it-keep-running-when-my-computer-sleeps">Does it keep
+running when my computer sleeps?</h2>
+<p>No. Runs advance only while the computer is awake and T3 Code is
+running.</p>
+<h2 id="what-is-the-license">What is the license?</h2>
+<p>MIT. The bundled skills are copies under their own MIT licenses, from
+Lauren Tan and Cursor.</p>
+</article>
+    <div class="pager"><a href="troubleshooting.html"><small>Previous</small>Troubleshooting</a><a class="next" href="contributing.html"><small>Next</small>Contributing</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="faq.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#can-it-merge-or-push-without-asking-me">Can it merge or push
+without asking me?</a><a href="#can-i-run-two-goals-at-once">Can I run two goals at once?</a><a href="#does-it-use-git-worktrees">Does it use git worktrees?</a><a href="#what-happens-to-my-uncommitted-work">What happens to my
+uncommitted work?</a><a href="#is-the-verifier-a-different-model">Is the verifier a different
+model?</a><a href="#how-do-i-stop-a-goal">How do I stop a goal?</a><a href="#does-it-keep-running-when-my-computer-sleeps">Does it keep
+running when my computer sleeps?</a><a href="#what-is-the-license">What is the license?</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

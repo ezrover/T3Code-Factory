@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings | T3Code-Factory</title>
+<meta name="description" content="Every .factory.json key.">
+<meta property="og:title" content="Settings | T3Code-Factory">
+<meta property="og:description" content="Every .factory.json key.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html" aria-current="page">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="settings-and-runtime-modes">Settings and runtime modes</h1>
+<h2 id="settings-factoryjson">Settings (<code>.factory.json</code>)</h2>
+<p>Strict JSON (no comments or trailing commas) in the project root,
+read from the default branch. Every key is optional; <code>{}</code> is
+valid. Unknown keys are kept but do nothing.</p>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Accepted values and effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schemaVersion</code></td>
+<td><code>1</code></td>
+<td>Only <code>1</code>.</td>
+</tr>
+<tr>
+<td><code>factoryFolder</code></td>
+<td><code>factory</code> (setup writes
+<code>.factory-records</code>)</td>
+<td>Relative folder inside the project, without <code>..</code>. Holds
+run records and evidence. Use a folder with no source in it.</td>
+</tr>
+<tr>
+<td><code>agents.permissionMode</code></td>
+<td><code>auto</code></td>
+<td><code>approval-required</code>, <code>auto-accept-edits</code> or
+<code>auto</code>. <code>full-access</code> is refused (see <a
+href="#runtime-modes-and-full-access">Runtime modes</a>).</td>
+</tr>
+<tr>
+<td><code>agents.provider</code>, <code>agents.model</code></td>
+<td><code>""</code></td>
+<td>Provider instance ID and model ID for the authors. Empty uses the
+goal file's <code>provider</code> and <code>model</code> (from the
+starting thread when started with <code>start.mjs</code>).</td>
+</tr>
+<tr>
+<td><code>agents.options</code></td>
+<td><code>[]</code></td>
+<td>Model options such as <code>"reasoningEffort=medium"</code> or
+<code>"effort=high"</code>. Empty uses the goal's
+<code>modelOptions</code>.</td>
+</tr>
+<tr>
+<td><code>verifiers.provider</code>, <code>.model</code>,
+<code>.options</code></td>
+<td>empty</td>
+<td>The verifiers' model. Empty uses the authors'.</td>
+</tr>
+<tr>
+<td><code>verification.maxRounds</code></td>
+<td><code>3</code></td>
+<td>1–10. Correction rounds per package before it's refused.</td>
+</tr>
+<tr>
+<td><code>verification.swarmLanes</code></td>
+<td><code>2</code></td>
+<td>2–3. Read-only verifiers per package: rerun the checks, use the
+changed surface, and (with 3) audit the diff. A verifier that changes
+files fails the round.</td>
+</tr>
+<tr>
+<td><code>verification.crossFamily</code></td>
+<td><code>off</code></td>
+<td><code>off</code>, <code>prefer</code> or <code>require</code>.
+<code>prefer</code> verifies with the model from
+<code>improvement.reviewers</code> for the authors' provider.
+<code>require</code> also refuses a goal whose verifier would use the
+authors' provider.</td>
+</tr>
+<tr>
+<td><code>quality.planners</code></td>
+<td><code>1</code></td>
+<td>1–3. Planning agents when a goal names no packages. With 2 or 3, a
+judge picks the best plan.</td>
+</tr>
+<tr>
+<td><code>quality.cleanup</code></td>
+<td><code>false</code></td>
+<td>Adds an agent that removes slop and needless comments before
+verification.</td>
+</tr>
+<tr>
+<td><code>quality.adversary</code></td>
+<td><code>false</code></td>
+<td>Adds a verifier that tries to break the change.</td>
+</tr>
+<tr>
+<td><code>limits.packageTimeoutMinutes</code></td>
+<td><code>60</code></td>
+<td>Above 0. How long to wait for one agent. When it runs out, the run
+pauses while the thread keeps going; resume once it settles.</td>
+</tr>
+<tr>
+<td><code>limits.reminderMinutes</code></td>
+<td><code>1440</code></td>
+<td>Above 0. An unanswered question is asked once more after this long,
+then waits with no limit.</td>
+</tr>
+<tr>
+<td><code>limits.acceptCycles</code></td>
+<td><code>3</code></td>
+<td>1–10. How many times a rejected result is rebuilt.</td>
+</tr>
+<tr>
+<td><code>limits.approvalDays</code></td>
+<td><code>30</code></td>
+<td>1–365. How long a standing approval for a recurring or webhook
+template lasts.</td>
+</tr>
+<tr>
+<td><code>limits.quotaReservePercent</code></td>
+<td><code>10</code></td>
+<td>0–90. The share of each provider usage window that automatic starts
+leave unspent. It shrinks as the window nears its reset. <code>0</code>
+turns the check off.</td>
+</tr>
+<tr>
+<td><code>limits.quotaMaxAgeMinutes</code></td>
+<td><code>60</code></td>
+<td>Above 0. A usage reading older than this counts as unknown, which
+doesn't block. A reading that was already below the reserve holds until
+its window resets.</td>
+</tr>
+<tr>
+<td><code>limits.ownerIdleMinutes</code></td>
+<td><code>30</code></td>
+<td>0–1440. Recurring, webhook and intake starts wait until none of your
+threads in the project has run or changed for this long. The thread a
+goal reports to doesn't count. <code>0</code> turns it off.</td>
+</tr>
+<tr>
+<td><code>workingWindow.enabled</code></td>
+<td><code>false</code></td>
+<td>Limits recurring, webhook and intake starts to a daily window in
+local time.</td>
+</tr>
+<tr>
+<td><code>workingWindow.start</code>, <code>.end</code></td>
+<td><code>22:00</code>, <code>06:00</code></td>
+<td>24-hour <code>HH:MM</code>. Start is inclusive and end exclusive;
+the window may cross midnight.</td>
+</tr>
+<tr>
+<td><code>merge.intoBase</code></td>
+<td><code>true</code></td>
+<td>Merge an accepted result into the base branch. With
+<code>false</code>, the result stays on
+<code>factory/&lt;goal&gt;/main</code> for you to merge.</td>
+</tr>
+<tr>
+<td><code>merge.removeBranches</code></td>
+<td><code>true</code></td>
+<td>When a goal ends, delete <code>factory/&lt;goal&gt;/main</code> and
+its hidden refs, but only if its work is already in the base branch
+(<code>git branch -d</code>). Unmerged work is always kept.</td>
+</tr>
+<tr>
+<td><code>merge.singleBranch</code></td>
+<td><code>true</code> (fixed)</td>
+<td>Not a choice. <code>false</code> is refused, as is any
+<code>merge.removeWorktrees</code>. The Factory uses one branch and no
+worktrees.</td>
+</tr>
+<tr>
+<td><code>gates.approvalThread</code></td>
+<td><code>true</code></td>
+<td>Opens a <code>Needs approval (&lt;gate&gt;): &lt;goal&gt;</code>
+thread in the project while a question waits.</td>
+</tr>
+<tr>
+<td><code>evidence.maxFileMB</code>, <code>.maxGoalMB</code></td>
+<td><code>25</code>, <code>250</code></td>
+<td>Above 0. Evidence over the cap stays outside the records, in
+<code>.git/factory-evidence/</code>, linked by hash.</td>
+</tr>
+<tr>
+<td><code>harness.agentsRepoPath</code></td>
+<td><code>""</code></td>
+<td>Absolute path to your own rules repository. Empty uses the Factory's
+bundled rules and skills. The folder must exist on the computer that
+runs the goal.</td>
+</tr>
+<tr>
+<td><code>improvement.enabled</code></td>
+<td><code>true</code></td>
+<td>Run a <a
+href="self-improvement.html#self-improvement">self-improvement</a>
+review of the Factory after each run that used agents.</td>
+</tr>
+<tr>
+<td><code>improvement.reviewers.&lt;authors' provider&gt;</code></td>
+<td><code>claudeAgent</code> → Codex <code>gpt-6.2-sol</code>,
+<code>codex</code> → Claude <code>claude-sonnet-5-5</code>,
+<code>antigravity</code> → Codex <code>gpt-6.2-sol</code>, each at
+medium effort</td>
+<td><code>{"provider", "model", "options"}</code>. Who reviews a run, by
+the authors' provider. Your entries are added to the defaults. A
+provider with no entry reviews itself. Check that these models exist in
+your T3 Code.</td>
+</tr>
+<tr>
+<td><code>improvement.testCommand</code></td>
+<td><code>["node", "factory/tests/gate.mjs"]</code></td>
+<td>The command a Factory fix must pass before it's merged. It's read
+from the <strong>Factory repository's</strong>
+<code>.factory.json</code>, not your project's.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The recurring trigger's time (02:00) and the monitor's hourly tick
+are fixed in the workflow files, because T3 Code reads triggers before
+any project is known.</p>
+<h2 id="runtime-modes-and-full-access">Runtime modes and full
+access</h2>
+<p>T3 Code starts each agent thread in a runtime mode:
+<code>approval-required</code>, <code>auto-accept-edits</code>,
+<code>auto</code> or <code>full-access</code>. Threads the Factory
+launches use the project's <code>defaultRuntimeMode</code> from
+<code>~/.t3/userdata/settings.json</code>
+(<code>projectSettingsOverrides["&lt;project id&gt;"]</code>). The
+<code>t3</code> CLI has no per-thread mode flag.</p>
+<ul>
+<li><strong>Default: <code>auto</code>.</strong>
+<code>agents.permissionMode</code> in <code>.factory.json</code> can be
+<code>approval-required</code>, <code>auto-accept-edits</code> or
+<code>auto</code>. <code>full-access</code> is refused there on purpose,
+so a committed file can't grant it.</li>
+<li><strong>Full access is granted by you, on this computer
+only:</strong>
+<ul>
+<li><strong>From a thread:</strong> <code>start.mjs</code> copies the
+starting thread's mode, so a goal started from a Full access thread runs
+at Full access.</li>
+<li><strong>For one project:</strong> run
+<code>setup --project-id &lt;id&gt; --runtime-mode full-access</code>,
+or <code>monitor.mjs add &lt;config&gt; --apply-mode</code> with
+<code>"runtimeMode": "full-access"</code>. This changes only that
+project's override.</li>
+<li><strong>In the goal file:</strong> set
+<code>"runtimeMode": "full-access"</code>.</li>
+</ul></li>
+<li><strong>Safety check.</strong> For a restricted run, set an explicit
+permission mode in the project and in the Factory checkout if it runs
+the closing review. Before each agent launches, the Factory compares the
+project's mode with the mode you approved. If the project is set higher
+than that (for example Full access when you approved <code>auto</code>),
+the launch is refused and you're told why.</li>
+<li><strong>What Full access means:</strong> agents never stop to ask,
+can run any command on the computer, and can answer the Factory's own
+questions. Use a restricted mode if a person must approve each plan and
+acceptance.</li>
+</ul>
+</article>
+    <div class="pager"><a href="automation.html"><small>Previous</small>Automation</a><a class="next" href="models.html"><small>Next</small>Models and hardware</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="settings.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#settings-factoryjson">Settings (.factory.json)</a><a href="#runtime-modes-and-full-access">Runtime modes and full
+access</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
