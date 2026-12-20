@@ -1,0 +1,15 @@
+# T3Code-Factory
+
+- [Overview](index.md): What the Factory does.
+- [Get started](get-started.md): Install the Factory and run a first goal.
+- [How a run works](how-it-works.md): The steps of a run and the goal file.
+- [Approvals](approvals.md): Where questions appear and what each one decides.
+- [Branches and stopping](branches.md): What happens to your code.
+- [Automation](automation.md): Recurring, webhook, issue and monitor goals.
+- [Settings](settings.md): Every .factory.json key.
+- [Models and hardware](models.md): Which models the Factory uses and why.
+- [Commands](commands.md): Every command and flag.
+- [Self-improvement](self-improvement.md): The closing review, the files written and known limits.
+- [Troubleshooting](troubleshooting.md): Fix a stuck start, upgrade or remove.
+- [FAQ](faq.md): Short answers to common questions.
+- [Contributing](contributing.md): Privacy gate and tests.

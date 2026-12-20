@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a run works | T3Code-Factory</title>
+<meta name="description" content="The steps of a run and the goal file.">
+<meta property="og:title" content="How a run works | T3Code-Factory">
+<meta property="og:description" content="The steps of a run and the goal file.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html" aria-current="page">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="how-a-run-works">How a run works</h1>
+<p>The roles and their order follow <a
+href="https://github.com/ezrover/T3Code-Factory/blob/main/factory/skills/LICENSE">pstack</a>'s
+poteto mode, using the copy of its skills in
+<code>factory/skills</code>. Every agent is an ordinary thread in your
+project's sidebar, titled
+<code>&lt;your thread's title&gt; - &lt;step&gt;</code>, which you can
+open and steer.</p>
+<ol type="1">
+<li><strong>Plan.</strong> Each criterion needs a package. An explicit
+<code>criterion</code> names the requirement it covers. Otherwise
+Factory assigns criteria in dependency order, reusing the last one for
+any extra packages. If the goal names no packages,
+<code>quality.planners</code> agents restate the goal, trace the code
+and write packages. With more than one, a judge picks the best
+plan.</li>
+<li><strong>You approve the plan</strong> (<code>gate-plan</code>). The
+question shows the packages, the agents' model, current usage and any
+warning about this computer (for example: keep it awake).</li>
+<li><strong>Build.</strong> Before launching a thread, Factory checks
+the current project permission mode. For restricted runs, set an
+explicit project mode at or below the approved level. The closing
+reviewer uses the separate Factory project, so register that checkout in
+T3 Code and set its mode too. On <code>factory/&lt;goal&gt;/main</code>
+in your project folder, one author per package, one package after
+another, in dependency order. Bugs are fixed test-first. An author who
+lists open items fails the round before any verifier starts.</li>
+<li><strong>Clean</strong> (only with <code>quality.cleanup</code>). An
+agent removes slop and needless comments.</li>
+<li><strong>Verify.</strong> <code>verification.swarmLanes</code> fresh,
+read-only agents that wrote none of the code rerun the checks, use the
+changed surface and audit the diff; <code>quality.adversary</code> adds
+one that tries to break it. A pass needs two signals. On a failure, only
+the failing reports go back to the author for another round, up to
+<code>verification.maxRounds</code>. A package that never passes is
+rolled back off the branch; its commits stay reachable through a hidden
+ref.</li>
+<li><strong>Integration check.</strong> The goal is merged with your
+base branch as it is now, on a detached checkout in the project folder,
+and <code>integrationCommand</code> runs there. A conflict counts as a
+failed check.</li>
+<li><strong>You accept</strong> (<code>gate-accept</code>). The question
+shows what was merged and refused, the threads still running, and the
+integration result. <strong>Reject</strong> with a reason sends every
+package back to be rebuilt, up to <code>limits.acceptCycles</code>
+times.</li>
+<li><strong>Merge.</strong> Factory checks that every criterion has a
+passing verdict, every package passed verification and joined the goal
+branch, and integration succeeded. It checks the branch tip against the
+last verified commit. If the base moved while you decided, Factory
+checks integration again. Accepting incomplete work saves a report and
+stops before merge or push.</li>
+<li><strong>Push and release</strong> (only with <code>remote</code>).
+<code>gate-push</code> pushes the goal branch and, with
+<code>forge: "gh"</code>, opens a draft pull request.
+<code>gate-release</code> records your ship decision and does nothing
+else: the Factory never marks a pull request ready or merges it.</li>
+<li><strong>Report.</strong> An accepted run ends with
+<code>delivery-report.json</code>. It records whether the done signals
+agree: the authors finished, the verifiers passed, the check against the
+current base passed, and the commit is on the base branch.</li>
+<li><strong>Improve.</strong> A second model reviews the run (see <a
+href="self-improvement.html#self-improvement">Self-improvement</a>).</li>
+</ol>
+<p>Each agent that finishes is reported to the starting thread, and each
+agent settles its own thread when done.</p>
+<h2 id="the-goal-file">The goal file</h2>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>projectPath</code></td>
+<td>yes</td>
+<td>The project's folder.</td>
+</tr>
+<tr>
+<td><code>projectId</code></td>
+<td>yes</td>
+<td>Its T3 Code project ID.</td>
+</tr>
+<tr>
+<td><code>goalId</code></td>
+<td>yes</td>
+<td>Lowercase letters, digits and dashes, up to 41 characters. It names
+the branch <code>factory/&lt;goalId&gt;/main</code>.</td>
+</tr>
+<tr>
+<td><code>goal</code></td>
+<td>yes</td>
+<td>What to achieve.</td>
+</tr>
+<tr>
+<td><code>criteria</code></td>
+<td>yes</td>
+<td>One or more acceptance criteria. Packages refer to them as
+<code>AC-1</code>, <code>AC-2</code>, and so on.</td>
+</tr>
+<tr>
+<td><code>baseBranch</code></td>
+<td>yes</td>
+<td>The branch to build from and merge into.</td>
+</tr>
+<tr>
+<td><code>provider</code>, <code>model</code></td>
+<td>yes</td>
+<td>The authors' model, unless <code>.factory.json</code> sets
+<code>agents.provider</code> and <code>agents.model</code>.</td>
+</tr>
+<tr>
+<td><code>modelOptions</code></td>
+<td>no</td>
+<td>Model options such as <code>["effort=high"]</code>.</td>
+</tr>
+<tr>
+<td><code>packages</code></td>
+<td>no</td>
+<td>The work, in order. Leave it out and planning agents write it.</td>
+</tr>
+<tr>
+<td><code>packages[].id</code></td>
+<td>yes</td>
+<td><code>pkg-</code> followed by lowercase letters, digits and dashes,
+unique.</td>
+</tr>
+<tr>
+<td><code>packages[].title</code>, <code>.message</code></td>
+<td>yes</td>
+<td>A short title, and the instructions for the author.</td>
+</tr>
+<tr>
+<td><code>packages[].criterion</code></td>
+<td>no</td>
+<td>The criterion it satisfies, such as <code>AC-2</code>.</td>
+</tr>
+<tr>
+<td><code>packages[].fileScope</code></td>
+<td>no</td>
+<td>Paths it may change.</td>
+</tr>
+<tr>
+<td><code>packages[].checks</code></td>
+<td>no</td>
+<td>Commands that prove it. The author must report a
+<code>Baseline:</code> line (the result before the change) or the
+package fails.</td>
+</tr>
+<tr>
+<td><code>packages[].dependencies</code></td>
+<td>no</td>
+<td>Package ids that must finish first. No cycles.</td>
+</tr>
+<tr>
+<td><code>requireChecks</code></td>
+<td>no</td>
+<td>Every package must have <code>checks</code>. Always on for
+planner-written packages.</td>
+</tr>
+<tr>
+<td><code>fileScope</code></td>
+<td>no</td>
+<td>Paths the goal as a whole may change. Required in a template that
+needs a standing approval.</td>
+</tr>
+<tr>
+<td><code>integrationCommand</code></td>
+<td>no</td>
+<td>A command run on your current base branch with the goal merged in,
+before the acceptance question, such as <code>npm test</code>. Its
+arguments are split on spaces, with no quoting.</td>
+</tr>
+<tr>
+<td><code>remote</code></td>
+<td>no</td>
+<td>The git remote to push to. Without it, there is no push
+question.</td>
+</tr>
+<tr>
+<td><code>forge</code></td>
+<td>no</td>
+<td><code>"gh"</code> opens a draft pull request with the GitHub CLI
+after a push.</td>
+</tr>
+<tr>
+<td><code>runtimeMode</code></td>
+<td>no</td>
+<td>The runtime mode you approve for the agents (see <a
+href="settings.html#runtime-modes-and-full-access">Runtime
+modes</a>).</td>
+</tr>
+<tr>
+<td><code>packageTimeoutMinutes</code>,
+<code>reminderMinutes</code></td>
+<td>no</td>
+<td>Per-goal versions of the <code>limits</code> settings.</td>
+</tr>
+<tr>
+<td><code>parentThread</code>, <code>parentTitle</code></td>
+<td>no</td>
+<td>The thread that agents report to, and their title prefix.
+<code>start.mjs</code> fills these in.</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+    <div class="pager"><a href="get-started.html"><small>Previous</small>Get started</a><a class="next" href="approvals.html"><small>Next</small>Approvals</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="how-it-works.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#the-goal-file">The goal file</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

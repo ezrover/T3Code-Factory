@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get started | T3Code-Factory</title>
+<meta name="description" content="Install the Factory and run a first goal.">
+<meta property="og:title" content="Get started | T3Code-Factory">
+<meta property="og:description" content="Install the Factory and run a first goal.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html" aria-current="page">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="get-started">Get started</h1>
+<h2 id="quick-start">Quick start</h2>
+<p>You need Git, Node 22 or newer, and a T3 Code release with Workflows
+(<code>t3 workflow --help</code> works).</p>
+<ol type="1">
+<li><p><strong>Turn on Workflows.</strong> In T3 Code, open
+<strong>Settings → Labs → Workflows</strong>. If Workflows doesn't
+appear in the sidebar, reload T3 Code.</p></li>
+<li><p><strong>Add your project and this repository to T3
+Code:</strong></p>
+<pre class="sh"><code>t3 project add /path/to/my-project
+t3 project add /path/to/T3Code-Factory</code></pre>
+<p>Note the project ID printed for your project.</p></li>
+<li><p><strong>Install and set up</strong> from the
+<code>T3Code-Factory</code> folder (get it first with
+<code>git clone https://github.com/ezrover/T3Code-Factory &amp;&amp; cd T3Code-Factory</code>):</p>
+<pre class="sh"><code>node factory/install.mjs install
+node factory/install.mjs setup --project &quot;/path/to/my-project&quot; --project-id &quot;YOUR-T3-PROJECT-ID&quot;</code></pre>
+<p>On Windows, write paths as <code>C:/path/to/my-project</code>. Add
+<code>--runtime-mode full-access</code> only if you want agents in this
+project to run without asking (see <a
+href="settings.html#runtime-modes-and-full-access">Runtime
+modes</a>).</p></li>
+<li><p><strong>Commit <code>.factory.json</code></strong> on your
+project's default branch. The Factory reads the committed copy, not your
+working copy. Add <code>.factory-records/</code> to your project's
+<code>.gitignore</code> if you want run records to stay local.</p></li>
+<li><p><strong>Check it loaded:</strong> <code>t3 workflow hooks</code>
+lists <code>factory-hook</code>.</p></li>
+<li><p><strong>Start your first goal</strong> with <a
+href="#first-goal">First goal</a>, then approve the plan.</p></li>
+</ol>
+<h2 id="setup">Setup</h2>
+<ol type="1">
+<li><p><strong>Requirements.</strong> Git, Node 22 or newer, and a T3
+Code release with Workflows and the <code>t3 workflow</code> CLI. If the
+<code>t3</code> on your PATH is older than your desktop app, see <a
+href="commands.html#using-the-desktop-apps-cli">Using the desktop app's
+CLI</a>.</p></li>
+<li><p><strong>Turn on Workflows</strong> in T3 Code: <strong>Settings →
+Labs → Workflows</strong> (this sets
+<code>"workflowsEnabled": true</code> in
+<code>~/.t3/userdata/settings.json</code>). T3 Code reloads
+<code>~/.t3/workflows</code> by itself. If Workflows doesn't appear,
+reload T3 Code. To open it at any time, press <code>Cmd+K</code> (macOS)
+or <code>Ctrl+K</code> (Windows and Linux) and choose <strong>Open
+workflows</strong>.</p></li>
+<li><p><strong>Add your project to T3 Code</strong> with
+<code>t3 project add /path/to/my-project</code>, which prints the
+project ID. To find the ID of an existing project, read
+<code>projectId</code> from
+<code>t3 thread list --project /path/to/my-project --json</code>.</p></li>
+<li><p><strong>Install the workflows</strong> from your Factory
+checkout:</p>
+<pre class="sh"><code>git clone https://github.com/ezrover/T3Code-Factory &amp;&amp; cd T3Code-Factory   # if you have not yet
+node factory/install.mjs install</code></pre>
+<p>This copies the five workflows (<code>factory</code>,
+<code>factory-hook</code>, <code>factory-recurring</code>,
+<code>factory-intake</code>, <code>factory-monitor</code>) and their
+helpers into <code>~/.t3/workflows</code>, along with a manifest of what
+it installed. Keep the checkout where it is: the commands below and
+self-improvement run from it.</p></li>
+<li><p><strong>Set up your project:</strong></p>
+<pre class="sh"><code>node factory/install.mjs setup --project &quot;/path/to/my-project&quot; --project-id &quot;YOUR-T3-PROJECT-ID&quot;</code></pre>
+<ul>
+<li>If your project has no <code>.factory.json</code>, setup creates
+<code>{"factoryFolder": ".factory-records"}</code>. An existing file is
+kept.</li>
+<li>With <code>--project-id</code>, setup sets the project's runtime
+mode in T3 Code to <code>agents.permissionMode</code> (default
+<code>auto</code>). If a different mode is already set, it stops and
+tells you; pass <code>--runtime-mode &lt;mode&gt;</code> to replace it.
+See <a href="settings.html#runtime-modes-and-full-access">Runtime
+modes</a>.</li>
+<li><code>--agents-repo &lt;folder&gt;</code> names your own rules
+repository (a folder with an <code>AGENTS.md</code>). Changes to it are
+flagged during a run. Setup refuses a path that conflicts with the one
+already in <code>.factory.json</code>.</li>
+<li>Setup never commits or pushes.</li>
+</ul></li>
+<li><p><strong>Commit <code>.factory.json</code></strong> on your
+project's default branch. The Factory reads the committed copy so that a
+goal's branch can't loosen its own limits. Uncommitted edits are
+ignored, with a warning. The default branch is <code>origin/HEAD</code>,
+then <code>main</code>, then <code>master</code>, then the current
+branch.</p></li>
+<li><p><strong>Decide where records live.</strong> Run records go in
+<code>.factory-records/&lt;goal&gt;/</code> (or your
+<code>factoryFolder</code>). The Factory keeps them out of your commits
+and saves them on a hidden ref. Add the folder to
+<code>.gitignore</code> too if you want it ignored everywhere.</p></li>
+<li><p><strong>Check it loaded:</strong> <code>t3 workflow hooks</code>
+lists <code>factory-hook</code>.</p></li>
+<li><p><strong>For self-improvement</strong>, also add the Factory
+repository to T3 Code:
+<code>t3 project add /path/to/T3Code-Factory</code>.</p></li>
+</ol>
+<p>Use <code>--home &lt;folder&gt;</code> to install into another user
+home (the workflows go in <code>&lt;folder&gt;/.t3/workflows</code>).
+Without <code>--home</code>, the folder is <code>T3CODE_WORKFLOWS</code>
+if set, then <code>$T3CODE_HOME/workflows</code>, then
+<code>~/.t3/workflows</code>. To try the Factory safely, use a scratch
+home and a scratch repository.</p>
+<h2 id="first-goal">First goal</h2>
+<p>Write a goal file outside your repository, using your own project
+path, ID, provider and model:</p>
+<pre class="json"><code>{
+  &quot;projectPath&quot;: &quot;/path/to/my-project&quot;,
+  &quot;projectId&quot;: &quot;YOUR-T3-PROJECT-ID&quot;,
+  &quot;goalId&quot;: &quot;first-goal&quot;,
+  &quot;goal&quot;: &quot;Document how to run this project&#39;s tests&quot;,
+  &quot;criteria&quot;: [&quot;The documented command runs successfully&quot;],
+  &quot;baseBranch&quot;: &quot;main&quot;,
+  &quot;packages&quot;: [{&quot;id&quot;: &quot;pkg-docs-1&quot;, &quot;title&quot;: &quot;Test instructions&quot;, &quot;message&quot;: &quot;Document and check the existing test command&quot;}],
+  &quot;provider&quot;: &quot;codex&quot;,
+  &quot;model&quot;: &quot;gpt-6.2-sol&quot;
+}</code></pre>
+<p>The <code>provider</code> and <code>model</code> shown are examples;
+use IDs that exist in your T3 Code. To find a thread ID for
+<code>--thread</code>, run
+<code>t3 thread list --project /path/to/my-project --json</code> and
+read <code>threadId</code>.</p>
+<p>Start it from a T3 Code thread, so the agents use that thread's
+provider, model, effort and access:</p>
+<pre class="sh"><code>node factory/start.mjs goal.json --thread &lt;your thread id&gt;</code></pre>
+<p>Or start it directly:
+<code>t3 workflow start factory --input "$(cat goal.json)" --key first-goal</code>.
+Leave out <code>packages</code> and a planning agent writes them. Every
+field is described in <a href="how-it-works.html#the-goal-file">The goal
+file</a>.</p>
+<p>Before starting, make sure your project has no uncommitted changes to
+tracked files, no other Factory goal is active in it, and no leftover
+<code>factory/*</code> branch exists. Then:</p>
+<ol type="1">
+<li>The plan question appears. Review the packages and agent settings,
+then <strong>Approve</strong>, or <strong>Reject</strong> with a
+reason.</li>
+<li>Agents build and verify each package in turn on
+<code>factory/first-goal/main</code>.</li>
+<li>The acceptance question shows what was merged, what was refused, and
+whether the result passes against your current base branch.
+<strong>Accept</strong> merges it into <code>main</code>.
+<strong>Reject</strong> with a reason rebuilds it, up to
+<code>limits.acceptCycles</code> times.</li>
+<li>This example has no <code>remote</code>, so nothing is pushed.</li>
+</ol>
+</article>
+    <div class="pager"><a href="index.html"><small>Previous</small>Overview</a><a class="next" href="how-it-works.html"><small>Next</small>How a run works</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="get-started.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#quick-start">Quick start</a><a href="#setup">Setup</a><a href="#first-goal">First goal</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation | T3Code-Factory</title>
+<meta name="description" content="Recurring, webhook, issue and monitor goals.">
+<meta property="og:title" content="Automation | T3Code-Factory">
+<meta property="og:description" content="Recurring, webhook, issue and monitor goals.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html" aria-current="page">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="automation">Automation</h1>
+<p>Automatic starts go through <a
+href="branches.html#when-a-start-is-refused-or-skipped">admission
+checks</a> and, like manual starts, wait at the plan question for you. A
+skipped start isn't queued; the reason is shown under
+<code>t3 workflow list --status skipped</code> and in
+<code>node factory/runs.mjs</code>.</p>
+<h3 id="recurring-and-webhook-goals">Recurring and webhook goals</h3>
+<p>A <strong>template</strong> is a stored goal file plus a
+<code>fileScope</code> (the paths it may change). It needs a
+<strong>standing approval</strong> from you before it can start on its
+own.</p>
+<ol type="1">
+<li><p>Store the template (the value is the goal file as a JSON string;
+<code>goalId</code> is generated for each start):</p>
+<pre class="sh"><code>t3 workflow store set factory/templates/nightly-docs &#39;&quot;{\&quot;projectPath\&quot;:\&quot;/path/to/my-project\&quot;,\&quot;projectId\&quot;:\&quot;ID\&quot;,\&quot;goal\&quot;:\&quot;Keep docs current\&quot;,\&quot;criteria\&quot;:[\&quot;Docs match the code\&quot;],\&quot;baseBranch\&quot;:\&quot;main\&quot;,\&quot;provider\&quot;:\&quot;codex\&quot;,\&quot;model\&quot;:\&quot;gpt-6.2-sol\&quot;,\&quot;fileScope\&quot;:[\&quot;docs/\&quot;]}&quot;&#39;</code></pre></li>
+<li><p>Approve it: <code>node factory/approve.mjs nightly-docs</code>.
+This records the template's hash, the time and the base commit. The
+approval ends when the template changes, after
+<code>limits.approvalDays</code>, or when the base branch changes
+outside the template's <code>fileScope</code>. A stale approval is
+deleted, and you approve again.</p></li>
+<li><p>Choose how it starts:</p>
+<ul>
+<li><strong>Daily at 02:00:</strong>
+<code>t3 workflow store set factory/recurring '"nightly-docs"'</code>
+(one template name, as a JSON string).</li>
+<li><strong>By webhook:</strong> send
+<code>{"template":"nightly-docs"}</code> as the body of a POST to the
+<code>factory-hook</code> URL shown by
+<code>t3 workflow hooks</code>.</li>
+</ul></li>
+</ol>
+<h3 id="github-issue-intake">GitHub issue intake</h3>
+<p><code>factory-intake</code> runs every 15 minutes. For each enabled
+entry, it takes the oldest open issue labelled
+<code>factory:ready</code> and turns it into a goal that waits at the
+plan question.</p>
+<ol type="1">
+<li><p>Install the <a href="https://cli.github.com/">GitHub CLI</a> and
+sign it in (<code>gh auth login</code>) as one of the entry's
+<code>instructors</code> or <code>claimants</code>. A computer signed in
+as anyone else never claims.</p></li>
+<li><p>Create the labels <code>factory:ready</code> and
+<code>factory:claimed</code> in the repository.</p></li>
+<li><p>Store the entries (a JSON array):</p>
+<pre class="sh"><code>t3 workflow store set factory/intake &#39;[{&quot;name&quot;:&quot;site&quot;,&quot;repo&quot;:&quot;owner/repo&quot;,&quot;projectPath&quot;:&quot;/path/to/my-project&quot;,&quot;projectId&quot;:&quot;ID&quot;,&quot;provider&quot;:&quot;claudeAgent&quot;,&quot;model&quot;:&quot;claude-sonnet-5-5&quot;,&quot;instructors&quot;:[&quot;your-github-login&quot;]}]&#39;</code></pre></li>
+</ol>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>yes</td>
+<td>Short lowercase name.</td>
+</tr>
+<tr>
+<td><code>repo</code></td>
+<td>yes</td>
+<td><code>owner/name</code> on GitHub.</td>
+</tr>
+<tr>
+<td><code>projectPath</code>, <code>projectId</code></td>
+<td>yes</td>
+<td>The T3 project the goal runs in.</td>
+</tr>
+<tr>
+<td><code>provider</code>, <code>model</code></td>
+<td>yes</td>
+<td>The agents' model.</td>
+</tr>
+<tr>
+<td><code>instructors</code></td>
+<td>yes</td>
+<td>GitHub logins whose <code>factory:ready</code> label counts.</td>
+</tr>
+<tr>
+<td><code>modelOptions</code></td>
+<td>no</td>
+<td>Model option strings.</td>
+</tr>
+<tr>
+<td><code>baseBranch</code></td>
+<td>no</td>
+<td>Default <code>main</code>.</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>no</td>
+<td>Default <code>factory:ready</code>.</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td>no</td>
+<td>Default <code>true</code>.</td>
+</tr>
+<tr>
+<td><code>parentThread</code></td>
+<td>no</td>
+<td>A thread to report to.</td>
+</tr>
+<tr>
+<td><code>claimants</code></td>
+<td>no</td>
+<td>Machine accounts whose claims count. Use the same list on every
+computer.</td>
+</tr>
+</tbody>
+</table></div>
+<p>How an issue is taken:</p>
+<ul>
+<li>The label counts only if an instructor added it and the issue's
+title or text didn't change afterwards. If it did change, label the
+issue again.</li>
+<li>Text inside HTML comments is ignored.</li>
+<li>Criteria come from the issue's task-list items (up to 12).</li>
+<li>The Factory swaps the label for <code>factory:claimed</code> and
+posts a claim comment naming the goal and the run. Only claims by
+instructors or claimants count, so two computers never take the same
+issue.</li>
+<li>If the goal can't start, the issue goes back to
+<code>factory:ready</code>.</li>
+</ul>
+<h3 id="project-monitor">Project monitor</h3>
+<p><code>factory-monitor</code> ticks every hour. For each registered
+project that is due, it reads that project's active and recently
+finished threads. If there are none, the check ends at no model cost. If
+there are some, it starts one audit thread to look for concrete,
+evidence-backed bugs, failed tools, broken scripts and skill
+improvements. New findings are recorded in a ledger so they're never
+reported twice. Then, depending on <code>mode</code>:</p>
+<ul>
+<li><strong><code>factory</code></strong> (the default): it queues a
+Factory goal, <code>mon-&lt;name&gt;-&lt;time&gt;</code>, with one
+package per finding, which waits at the plan question.</li>
+<li><strong><code>propose</code></strong>: it only writes a proposals
+file.</li>
+</ul>
+<ol type="1">
+<li><p>Write a config file, for example <code>monitor.json</code>:</p>
+<pre class="json"><code>{
+  &quot;name&quot;: &quot;my-project&quot;,
+  &quot;projectPath&quot;: &quot;/path/to/my-project&quot;,
+  &quot;projectId&quot;: &quot;YOUR-T3-PROJECT-ID&quot;,
+  &quot;provider&quot;: &quot;antigravity&quot;,
+  &quot;model&quot;: &quot;gemini-4-neon&quot;,
+  &quot;options&quot;: [&quot;thought_level=high&quot;],
+  &quot;runtimeMode&quot;: &quot;full-access&quot;,
+  &quot;intervalHours&quot;: 6,
+  &quot;excludePaths&quot;: [&quot;private/&quot;]
+}</code></pre></li>
+<li><p>Register it, and with <code>--apply-mode</code> set the project's
+runtime mode to <code>runtimeMode</code>:</p>
+<pre class="sh"><code>node factory/monitor.mjs add monitor.json --apply-mode</code></pre>
+<p>Running <code>add</code> again with the same <code>name</code>
+replaces the entry. Without <code>--apply-mode</code>, <code>add</code>
+warns if the project's mode doesn't match.</p></li>
+<li><p>Manage it with <code>node factory/monitor.mjs list</code>,
+<code>enable &lt;name&gt;</code>, <code>disable &lt;name&gt;</code>,
+<code>remove &lt;name&gt;</code>, and <code>run-now</code>.
+<code>run-now</code> checks every enabled project immediately, whether
+or not it is due.</p></li>
+</ol>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>required</td>
+<td>Lowercase letters, digits and dashes, up to 31 characters.</td>
+</tr>
+<tr>
+<td><code>projectPath</code>, <code>projectId</code></td>
+<td>required</td>
+<td>The T3 project to watch.</td>
+</tr>
+<tr>
+<td><code>provider</code>, <code>model</code></td>
+<td>required</td>
+<td>The model for the audit and for any goal it queues.</td>
+</tr>
+<tr>
+<td><code>options</code> or <code>modelOptions</code></td>
+<td><code>[]</code></td>
+<td>Model option strings (use one of the two names, not both).</td>
+</tr>
+<tr>
+<td><code>runtimeMode</code></td>
+<td><code>""</code></td>
+<td><code>approval-required</code>, <code>auto-accept-edits</code>,
+<code>auto</code> or <code>full-access</code>. Empty uses the project's
+<code>agents.permissionMode</code>.</td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td><code>factory</code></td>
+<td><code>factory</code> or <code>propose</code>.</td>
+</tr>
+<tr>
+<td><code>intervalHours</code> or <code>intervalMinutes</code></td>
+<td>60 minutes</td>
+<td>How often the project is checked (use one, not both). The tick is
+hourly, so anything under 60 minutes still runs hourly.</td>
+</tr>
+<tr>
+<td><code>lookbackMinutes</code></td>
+<td>the interval plus 10, at least 70</td>
+<td>How far back to look for recent threads.</td>
+</tr>
+<tr>
+<td><code>auditTimeoutMinutes</code></td>
+<td><code>25</code></td>
+<td>How long the audit thread may take.</td>
+</tr>
+<tr>
+<td><code>baseBranch</code></td>
+<td><code>main</code></td>
+<td>Base branch for queued goals.</td>
+</tr>
+<tr>
+<td><code>excludePaths</code></td>
+<td><code>[]</code></td>
+<td>Findings that touch these paths are dropped.</td>
+</tr>
+<tr>
+<td><code>skill</code>, <code>skillPath</code></td>
+<td><code>self-improve</code>, <code>""</code></td>
+<td>The skill the audit agent follows. It isn't bundled with the
+Factory: name one that the audit's provider can load, or give its
+path.</td>
+</tr>
+<tr>
+<td><code>collectorCommand</code></td>
+<td><code>[]</code></td>
+<td>An optional command run before the audit. It can use
+<code>{projectPath}</code>, <code>{inventoryFile}</code>,
+<code>{eventsFile}</code> and <code>{outDir}</code>.</td>
+</tr>
+<tr>
+<td><code>ledgerFile</code></td>
+<td><code>&lt;project&gt;/.agents/factory-monitor/ledger.jsonl</code></td>
+<td>Where findings are recorded.</td>
+</tr>
+<tr>
+<td><code>parentThread</code>, <code>parentTitle</code></td>
+<td><code>""</code></td>
+<td>The thread that queued goals report to, and the title prefix for
+their threads.</td>
+</tr>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td>Turn the monitor on or off without removing it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A project is skipped at no model cost when:</p>
+<ul>
+<li>it isn't due yet;</li>
+<li>an earlier monitor goal or audit is still open;</li>
+<li>it has no active or recent threads;</li>
+<li>the monitor's provider is below its usage reserve.</li>
+</ul>
+<p>Monitor goals don't wait for the working window or for you to be
+idle. Proposals, inventories and event files go to the system temporary
+folder, under <code>agents/&lt;name&gt;/factory-monitor/</code>.</p>
+</article>
+    <div class="pager"><a href="branches.html"><small>Previous</small>Branches and stopping</a><a class="next" href="settings.html"><small>Next</small>Settings</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="automation.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

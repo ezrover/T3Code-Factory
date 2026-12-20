@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Branches and stopping | T3Code-Factory</title>
+<meta name="description" content="What happens to your code.">
+<meta property="og:title" content="Branches and stopping | T3Code-Factory">
+<meta property="og:description" content="What happens to your code.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html" aria-current="page">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="branches-merging-and-stopping">Branches, merging and
+stopping</h1>
+<h2 id="branches-and-merging">Branches and merging</h2>
+<ul>
+<li><strong>No worktrees, ever.</strong> The Factory never creates a git
+worktree or starts an agent thread in one, and it refuses to start a
+goal if a Factory worktree exists.</li>
+<li><strong>One branch, in place.</strong> All of a goal's packages run
+on <code>factory/&lt;goal&gt;/main</code>, checked out in your project
+folder. Only one goal can be active in a project, and only one
+<code>factory/*</code> branch can exist in it.</li>
+<li><strong>Work made during the integration check is kept.</strong> If
+a tracked file changes or a commit is made in the project folder while
+the check runs, the check fails and nothing is reset; the message says
+how to return to your branch. So <code>integrationCommand</code> must
+not rewrite tracked files itself.</li>
+<li><strong>Your work is safe.</strong> Resolve any extra local branch
+or linked checkout before starting a goal. A goal won't start, switch
+branches or run its integration check while tracked files have
+uncommitted changes. The Factory never stashes or discards them.</li>
+<li><strong>Merging.</strong> Accepting a complete result merges the
+goal branch into the base branch with a commit titled
+<code>factory: merge factory/&lt;goal&gt;/main</code>. If git can't
+merge (a conflict, uncommitted work in the way, a moved base or a
+failing check), the run stops at <code>factory.merge</code> and shows
+git's full message.</li>
+<li><strong>Cleanup.</strong> When a goal ends (and wasn't cancelled),
+<code>merge.removeBranches</code> deletes
+<code>factory/&lt;goal&gt;/main</code> and its temporary refs only if
+its work is already in the base branch. Unmerged work stays: an accepted
+result that couldn't merge, or a goal that was rejected too often,
+withdrawn or stopped. The audit history remains at
+<code>refs/factory/&lt;goal&gt;/records</code>. Cancelled runs keep
+their branch too. A kept branch blocks the next goal in that project
+until you merge it or delete it yourself.</li>
+</ul>
+<h2 id="when-a-start-is-refused-or-skipped">When a start is refused or
+skipped</h2>
+<div class="scroll"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Check</th>
+<th>Applies to</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Another goal active in the project, or the same <code>goalId</code>
+already active</td>
+<td>every start</td>
+<td>Refused: "another goal is active in this project"</td>
+</tr>
+<tr>
+<td>Uncommitted changes to tracked files, a leftover
+<code>factory/*</code> branch, or a Factory worktree</td>
+<td>every start</td>
+<td>Refused, with the reason</td>
+</tr>
+<tr>
+<td>An existing goal branch that doesn't come from the base branch</td>
+<td>every start</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>Project runtime mode above the approved mode</td>
+<td>every agent launch, and the monitor audit</td>
+<td>Launch refused</td>
+</tr>
+<tr>
+<td><code>verification.crossFamily: require</code> with the verifier on
+the authors' provider</td>
+<td>every start</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>Working window closed</td>
+<td>recurring, webhook, intake</td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>Standing approval missing, changed, too old, or the base changed
+outside its scope</td>
+<td>recurring, webhook</td>
+<td>Skipped; a stale approval is deleted</td>
+</tr>
+<tr>
+<td>File scope overlaps an active goal in the same project</td>
+<td>recurring, webhook, monitor</td>
+<td>Skipped (the one-goal rule usually refuses first)</td>
+</tr>
+<tr>
+<td>Uncommitted changes to tracked files, a <code>factory/*</code>
+branch, or a Factory worktree in the project folder</td>
+<td>recurring, webhook, intake</td>
+<td>Skipped before anything is claimed or started, so an issue is never
+left claimed</td>
+</tr>
+<tr>
+<td>You worked in the project within
+<code>limits.ownerIdleMinutes</code></td>
+<td>recurring, webhook, intake</td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>A provider below its usage reserve
+(<code>limits.quotaReservePercent</code>): authors, verifiers and the
+closing reviewer</td>
+<td>recurring, webhook, intake</td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>The monitor's provider below its usage reserve</td>
+<td>monitor</td>
+<td>Skipped</td>
+</tr>
+<tr>
+<td>A self-improvement reviewer below its usage reserve</td>
+<td>the closing review</td>
+<td>The next reviewer in the chain runs instead</td>
+</tr>
+<tr>
+<td>Manual starts</td>
+<td>—</td>
+<td>Never held for usage; the plan question shows current usage,
+including the closing reviewer's</td>
+</tr>
+</tbody>
+</table></div>
+<p>A skipped start isn't queued. The day's recurring run is lost, and
+the webhook request or monitor tick is dropped. The reason appears in
+<code>t3 workflow list --status skipped</code> and
+<code>node factory/runs.mjs</code>.</p>
+<h2 id="stopping-a-goal">Stopping a goal</h2>
+<ol type="1">
+<li><code>t3 workflow cancel &lt;run id&gt; --reason '&lt;why&gt;'</code>
+stops the run, so no new step starts.</li>
+<li><code>node factory/stop.mjs &lt;goalId&gt; --project &lt;repo&gt;</code>
+lists the goal's agent threads that are still running, and marks its
+unfinished packages <code>stopped</code>. If the thread list or a record
+is unreadable, the command reports the error and still updates the
+readable packages. Stop those threads yourself in T3 Code: stock T3 Code
+can't interrupt a thread that doesn't ask for approval.
+<code>--folder</code> defaults to <code>factoryFolder</code> from
+<code>.factory.json</code>.</li>
+</ol>
+<p>A cancelled goal keeps its branch, commits and records.</p>
+</article>
+    <div class="pager"><a href="approvals.html"><small>Previous</small>Approvals</a><a class="next" href="automation.html"><small>Next</small>Automation</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="branches.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#branches-and-merging">Branches and merging</a><a href="#when-a-start-is-refused-or-skipped">When a start is refused or
+skipped</a><a href="#stopping-a-goal">Stopping a goal</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

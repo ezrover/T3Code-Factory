@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-improvement | T3Code-Factory</title>
+<meta name="description" content="The closing review, the files written and known limits.">
+<meta property="og:title" content="Self-improvement | T3Code-Factory">
+<meta property="og:description" content="The closing review, the files written and known limits.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><path d='M7 24V13l6 4v-4l6 4V8h6v16z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header>
+  <button id="menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="index.html">T3Code-Factory</a>
+  <div class="search"><input id="q" type="search" placeholder="Search docs" aria-label="Search docs"><div id="results"></div></div>
+  <a href="https://github.com/ezrover/T3Code-Factory">GitHub</a>
+</header>
+<div class="layout">
+  <nav id="nav"><h2>Start here</h2><a href="index.html">Overview</a><a href="get-started.html">Get started</a><h2>Using it</h2><a href="how-it-works.html">How a run works</a><a href="approvals.html">Approvals</a><a href="branches.html">Branches and stopping</a><a href="automation.html">Automation</a><h2>Reference</h2><a href="settings.html">Settings</a><a href="models.html">Models and hardware</a><a href="commands.html">Commands</a><a href="self-improvement.html" aria-current="page">Self-improvement</a><h2>Help</h2><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="contributing.html">Contributing</a></nav>
+  <main id="content">
+    <article><h1 id="self-improvement-and-records">Self-improvement and records</h1>
+<h2 id="self-improvement">Self-improvement</h2>
+<p>Each run that used agents ends with a review of the Factory itself,
+unless <code>improvement.enabled</code> is false.</p>
+<ul>
+<li><strong>Who reviews.</strong> A second model chosen by the authors'
+provider from <code>improvement.reviewers</code>. By default, Codex
+reviews Claude and Antigravity runs, and Claude reviews Codex runs, at
+medium effort.</li>
+<li><strong>What it does.</strong> It reads only that run's threads,
+fixes what it finds anywhere in the Factory repository, and commits on
+<code>factory/improve/&lt;goal&gt;-&lt;time&gt;</code>.</li>
+<li><strong>When a fix lands.</strong> Only if it leaves nothing open
+and the Factory's <code>improvement.testCommand</code> passes is it
+merged into the Factory's default branch and reinstalled.</li>
+<li><strong>When it fails.</strong> You're asked at
+<code>gate-improve-&lt;n&gt;</code>. If the reviewer's thread died, the
+Factory moves to the next reviewer in the fallback chain by itself. You
+can also choose <strong>Retry with another reviewer</strong>, or
+<strong>Skip</strong>.</li>
+</ul>
+<p>The Factory repository must be a T3 Code project. A cancelled run has
+no review.</p>
+<h2 id="what-the-factory-writes">What the Factory writes</h2>
+<p><strong>In your project:</strong></p>
+<ul>
+<li><strong>Records:</strong>
+<code>&lt;factoryFolder&gt;/&lt;goal&gt;/</code> holds:
+<ul>
+<li>the plan (<code>plan-R1.json</code>) and the baseline
+(<code>baseline.json</code>);</li>
+<li>each package's records, candidate, evidence and verification
+reports;</li>
+<li>your decisions (<code>decision-*.json</code> and
+<code>decisions.jsonl</code>);</li>
+<li>a readable run log (<code>run-&lt;run id&gt;.log</code>): what
+started, each agent's thread, every question and answer, and how the run
+ended;</li>
+<li><code>delivery-report.json</code> for an accepted run.</li>
+</ul>
+The folder is added to <code>.git/info/exclude</code> and committed to
+the hidden ref <code>refs/factory/&lt;goal&gt;/records</code>, which is
+never merged or pushed.</li>
+<li><strong>Large evidence:</strong> files over
+<code>evidence.maxFileMB</code> stay in
+<code>.git/factory-evidence/&lt;goal&gt;/</code>, linked by hash.</li>
+<li><strong>Git:</strong> the branch
+<code>factory/&lt;goal&gt;/main</code>, the hidden refs
+<code>refs/factory/&lt;goal&gt;/{tip,round,records}</code>, and the
+merge commit on your base branch.</li>
+<li><strong>Monitor:</strong>
+<code>.agents/factory-monitor/ledger.jsonl</code> (or the monitor's
+<code>ledgerFile</code>).</li>
+</ul>
+<p><strong>In your home folder:</strong></p>
+<ul>
+<li>The workflows in <code>~/.t3/workflows</code>.</li>
+<li>The project's <code>defaultRuntimeMode</code> in
+<code>~/.t3/userdata/settings.json</code>, written by
+<code>setup --project-id</code>, <code>start.mjs</code> and
+<code>monitor.mjs add --apply-mode</code>.</li>
+<li>The Factory reads T3 Code's usage cache and thread database, and
+never writes to them.</li>
+</ul>
+<p><strong>In the Factory repository:</strong> self-improvement
+branches, <code>factory/improve/*</code>, which are deleted after they
+merge, and session notes in <code>.git/factory-sessions/</code>.</p>
+<h2 id="limits-of-standalone">Limits of standalone</h2>
+<ol type="1">
+<li><strong>No new T3 Code screens.</strong> There's no sidebar group,
+Factory tab, live status page or approve-button card. Use <strong>Needs
+you</strong>, the approval threads, and
+<code>node factory/runs.mjs</code>. Each question carries its own
+summary.</li>
+<li><strong>Any Full access session can answer a question</strong>, and
+the answer is only labelled with the client. A command-line session at
+Full access can approve its own plan.</li>
+<li><strong>Agent threads are tracked by the Factory</strong> (a
+request-id token in the thread title), and T3 Code doesn't replay them.
+A launch whose reply is lost, and that leaves no tagged thread, pauses
+for you instead of retrying.</li>
+<li><strong>No hard stop.</strong> Stock T3 Code can only interrupt
+threads that need approval for every action. Cancelling stops the run
+and lists the threads still running for you to stop.</li>
+<li><strong>Same-provider verification</strong> shares the authors'
+blind spots, so every such verdict is labelled self-review. Use
+<code>verification.crossFamily</code> to verify with another
+provider.</li>
+<li><strong>Runs advance only while this computer is awake and T3 Code
+is running.</strong> Records can't be read through the Factory while
+Workflows is off.</li>
+<li><strong>The runtime-mode check can't close a race</strong> between
+checking the mode and the thread starting. If a Full access thread
+appears anyway, the package is marked failed and you're told.</li>
+</ol>
+</article>
+    <div class="pager"><a href="commands.html"><small>Previous</small>Commands</a><a class="next" href="troubleshooting.html"><small>Next</small>Troubleshooting</a></div>
+    <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="self-improvement.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>
+  </main>
+  <aside><h2>On this page</h2><a href="#self-improvement">Self-improvement</a><a href="#what-the-factory-writes">What the Factory writes</a><a href="#limits-of-standalone">Limits of standalone</a></aside>
+</div>
+<script src="search.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
