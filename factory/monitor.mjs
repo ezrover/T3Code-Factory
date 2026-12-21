@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { withProjectMode } from "./lib/inherit.mjs";
 import { formatInterval, monitorRuntimeNotice, parseMonitorConfig, parseMonitorList } from "./lib/monitor.mjs";
-import { resolveT3, options, reportFailure } from "./lib/cli.mjs";
+import { resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
 
 try {
   const [cmd, arg, ...rest] = process.argv.slice(2);
@@ -23,10 +23,7 @@ try {
   const base = opt("--base-dir");
   const t3Home = base ?? process.env.T3CODE_HOME ?? join(homedir(), ".t3");
   const settingsFile = join(t3Home, "userdata", "settings.json");
-  const cli = (...args) => {
-    const all = [...args, ...(base ? ["--base-dir", base] : [])];
-    return /\.m?js$/.test(t3) ? execFileSync(process.execPath, [t3, ...all], { encoding: "utf8" }) : execFileSync(t3, all, { encoding: "utf8" });
-  };
+  const cli = (...args) => execFileSync(...t3Command(t3, args, base), { encoding: "utf8" });
 
   function loadMonitors() {
     const entries = JSON.parse(cli("workflow", "store", "list", "factory/monitors", "--json"));
@@ -45,6 +42,7 @@ try {
   if (cmd === "add") {
     if (!arg) throw new Error("usage: node factory/monitor.mjs add <config.json> [--apply-mode]");
     const entry = parseMonitorConfig(JSON.parse(readFileSync(arg, "utf8")));
+    if (entry.intervalMinutes < 60) throw new Error(`monitor ${entry.name}: the monitor ticks once an hour, so the interval must be at least 60 minutes`);
     const cur = loadMonitors().filter((m) => m.name !== entry.name);
     if (applyMode) {
       if (!entry.runtimeMode) throw new Error("--apply-mode requires runtimeMode in the monitor config");

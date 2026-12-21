@@ -5,11 +5,12 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { workflowsOffMessage } from "./install.mjs";
 import { t3Home } from "./lib/quota.mjs";
 import { checkGoal } from "./lib/pipeline.mjs";
 import { uncommittedSettingsWarning } from "./lib/git.mjs";
 import { inheritFrom, modelOptionsOf, withProjectMode, storedThread } from "./lib/inherit.mjs";
-import { resolveT3, options, reportFailure } from "./lib/cli.mjs";
+import { resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
 
 try {
   const [file, ...rest] = process.argv.slice(2);
@@ -26,14 +27,13 @@ try {
   }
   const t3 = resolveT3(opt("--t3", "t3"));
   const base = opt("--base-dir");
-  const cli = (args, cwd) => {
-    const all = [...args, ...(base ? ["--base-dir", base] : [])];
-    return /\.m?js$/.test(t3) ? execFileSync(process.execPath, [t3, ...all], { encoding: "utf8", cwd }) : execFileSync(t3, all, { encoding: "utf8", cwd });
-  };
+  const home = base ?? t3Home();
+  const off = workflowsOffMessage(join(home, "workflows"));
+  if (off) throw new Error(off);
+  const cli = (args, cwd) => execFileSync(...t3Command(t3, args, base), { encoding: "utf8", cwd });
   const warn = uncommittedSettingsWarning(input.projectPath);
   if (warn) console.warn(`Warning: ${warn}`);
   const rows = JSON.parse(cli(["thread", "list", "--project", ".", "--json"], input.projectPath));
-  const home = base ?? t3Home();
   // The starting thread may belong to another project.
   if (!rows.some((r) => r.threadId === thread)) { const other = await storedThread(join(home, "userdata", "statev2.sqlite"), thread); if (other) rows.push(other); }
   const payload = { ...input, parentThread: thread, parentTitle: rows.find((r) => r.threadId === thread)?.title, ...inheritFrom(rows, thread), modelOptions: await modelOptionsOf(join(home, "userdata", "statev2.sqlite"), thread) };

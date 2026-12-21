@@ -97,6 +97,17 @@ export function workflowsOffMessage(dir) {
   return on ? null : "Workflows are off in T3 Code. Turn on Settings > Labs > Workflows (or set workflowsEnabled to true in ~/.t3/userdata/settings.json), then start the Factory. No records were created.";
 }
 
+/** The nearest package.json above the workflows, when it makes T3 Code read them as CommonJS and load none. Else null. */
+export function commonjsPackageAbove(dir) {
+  for (let at = resolve(dir); ; at = dirname(at)) {
+    const file = join(at, "package.json");
+    if (existsSync(file)) {
+      try { return JSON.parse(readFileSync(file, "utf8")).type === "commonjs" ? file : null; } catch { return null; }
+    }
+    if (dirname(at) === at) return null;
+  }
+}
+
 /** Install. Returns { action, files } or throws with the reason. A foreign file blocks unless force. */
 export function install({ dir, force = false }) {
   const manifest = readManifest(dir);
@@ -195,6 +206,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (cmd === "install" || cmd === "setup") {
       if (cmd === "setup" && !opt("--project")) throw new Error("setup requires --project <repository root>");
       const r = install({ dir, force }); console.log(`${r.action}: ${dir}`);
+      const blocking = commonjsPackageAbove(dir);
+      if (blocking) console.warn(`Warning: ${blocking} sets "type": "commonjs", so T3 Code cannot load the workflows. Remove that line, or move the file if you do not use it.`);
       let p;
       if (cmd === "setup") {
         p = setupProject({ project: opt("--project"), agentsRepo: opt("--agents-repo"), projectId: opt("--project-id"), runtimeMode: opt("--runtime-mode"), dir });

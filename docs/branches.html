@@ -77,7 +77,9 @@ skipped</h2>
 <td>Another goal active in the project, or the same <code>goalId</code>
 already active</td>
 <td>every start</td>
-<td>Refused: "another goal is active in this project"</td>
+<td>Refused: "another goal is active in this project". Recurring and
+webhook starts are skipped before they begin. A monitor that queues
+goals holds its audit, and later covers the time it waited.</td>
 </tr>
 <tr>
 <td>Uncommitted changes to tracked files, a leftover
@@ -111,11 +113,6 @@ the authors' provider</td>
 outside its scope</td>
 <td>recurring, webhook</td>
 <td>Skipped; a stale approval is deleted</td>
-</tr>
-<tr>
-<td>File scope overlaps an active goal in the same project</td>
-<td>recurring, webhook, monitor</td>
-<td>Skipped (the one-goal rule usually refuses first)</td>
 </tr>
 <tr>
 <td>Uncommitted changes to tracked files, a <code>factory/*</code>

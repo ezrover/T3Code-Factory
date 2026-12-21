@@ -1,16 +1,17 @@
 // Hourly active-thread self-improvement monitor across configured projects.
 // Zero-LLM check skips idle projects; active projects run a read-only self-improve audit and queue gated Factory fixes.
 import { execFile } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { selfCli, cliOptions } from "./factory-lib/cli.mjs";
 import { listThreads, launchPackage, threadText, titled } from "./factory-lib/agents.mjs";
 import { readSettingsFromDefaultBranch } from "./factory-lib/git.mjs";
-import { checkedLaunch, blockOverlap, goalIdFor, modeProblem } from "./factory-lib/schedule.mjs";
+import { checkedLaunch, activeGoalReason, goalIdFor, modeProblem } from "./factory-lib/schedule.mjs";
 import { quotaDecision, readUsage, t3Home } from "./factory-lib/quota.mjs";
 import {
   appendLedger,
+  auditWindowStart,
   buildMonitorGoalPayload,
   buildMonitorPrompt,
   existingFingerprints,
@@ -18,6 +19,7 @@ import {
   formatProposalsMarkdown,
   isMonitorDue,
   monitorGoalPrefix,
+  monitorWorkDir,
   tryParseMonitorFindings,
   parseMonitorList,
   readLedger,
@@ -78,8 +80,7 @@ export default workflow(
       const check = yield* step(`check-${m.name}`, { returns: Schema.Struct({ ok: Schema.Boolean, reason: Schema.String, sinceMs: Schema.Number, threads: Schema.String }) }, Effect.gen(function* () {
         const stateRaw = yield* store.entry(`factory/monitor-state/${m.name}`, Schema.String).get;
         const prev = Option.isSome(stateRaw) ? JSON.parse(stateRaw.value) : {};
-        const fallbackSince = nowMs - m.lookbackMinutes * 60000;
-        const sinceMs = typeof prev.lastCheckedAt === "number" && prev.lastCheckedAt > fallbackSince - 6 * 3600000 ? prev.lastCheckedAt : fallbackSince;
+        const sinceMs = auditWindowStart(prev, { nowMs, lookbackMinutes: m.lookbackMinutes });
 
         if (!forced) {
           const due = isMonitorDue(prev, { nowMs, intervalMinutes: m.intervalMinutes });
@@ -92,8 +93,12 @@ export default workflow(
         const goalPrefix = monitorGoalPrefix(m.name);
         const activeRaw = yield* store.entry("factory/active", Schema.String).get;
         const activeList: any[] = Option.isSome(activeRaw) ? JSON.parse(activeRaw.value) : [];
-        if (activeList.some((f) => f.projectPath === m.projectPath && String(f.goalId).startsWith(goalPrefix))) {
-          return { ok: false, reason: "a previous monitor Factory run is still open", sinceMs, threads: "[]" };
+        const own = activeList.some((f) => f.projectPath === m.projectPath && String(f.goalId).startsWith(goalPrefix));
+        // One goal at a time per project: findings could not be queued now, so hold the audit and its window instead of spending it.
+        const busy = own ? "a previous monitor Factory run is still open" : m.mode === "factory" ? activeGoalReason(activeList, m.projectPath) : "";
+        if (busy) {
+          yield* store.entry(`factory/monitor-state/${m.name}`, Schema.String).set(JSON.stringify({ ...prev, lastCheckedAt: sinceMs, lastStatus: "held" }));
+          return { ok: false, reason: `held: ${busy}`, sinceMs, threads: "[]" };
         }
         const cli = runCliIn(m.projectPath, 60000);
         const rows = yield* Effect.tryPromise(() => listThreads(cli));
@@ -120,8 +125,7 @@ export default workflow(
       const activeThreads: any[] = JSON.parse(check.threads);
 
       const collected = yield* step(`collect-${m.name}`, { returns: Schema.Struct({ inventoryPath: Schema.String, eventsPath: Schema.String, error: Schema.String, outDir: Schema.String }) }, Effect.tryPromise(async () => {
-        const outDir = join(tmpdir(), "agents", m.name, "factory-monitor");
-        mkdirSync(outDir, { recursive: true });
+        const outDir = monitorWorkDir(m);
         if (!m.collectorCommand.length) return { inventoryPath: "", eventsPath: "", error: "", outDir };
         const inventoryPath = join(outDir, `inventory-${nowMs}.json`);
         const eventsPath = join(outDir, `events-${nowMs}.jsonl`);
@@ -148,6 +152,7 @@ export default workflow(
           knownFingerprints: known,
           windowStart: new Date(check.sinceMs).toISOString(),
           windowEnd: nowIso,
+          workDir: collected.outDir,
         });
         const settleMs = m.auditTimeoutMinutes * 60000;
         const cli = titled(checkedLaunch(runCliIn(m.projectPath, settleMs), { home: t3Home(), projectPath: m.projectPath, projectId: m.projectId, approved: approvedMode }), m.parentTitle);
@@ -189,15 +194,15 @@ export default workflow(
         if (m.mode === "factory") {
           const payload = buildMonitorGoalPayload({ monitor: m, findings: parsed.findings, nowMs });
           const activeRaw = yield* store.entry("factory/active", Schema.String).get;
-          const activeForProject = (Option.isSome(activeRaw) ? JSON.parse(activeRaw.value) : []).filter((f: any) => f.projectPath === m.projectPath);
-          const clash = blockOverlap(payload.fileScope, activeForProject);
-          if (clash.blocked) {
-            note = `held (${clash.reason}); proposals saved at ${reportPath}`;
-          } else {
-            yield* Effect.tryPromise(() => runCliIn(m.projectPath, 60000)(["workflow", "start", "factory", "--input", JSON.stringify(payload), "--key", payload.goalId]));
-            goalId = payload.goalId;
-            note = `started Factory goal ${goalId} (${parsed.findings.length} package(s), waiting at gate-plan); proposals at ${reportPath}`;
+          const busy = activeGoalReason(Option.isSome(activeRaw) ? JSON.parse(activeRaw.value) : [], m.projectPath);
+          // A goal started during the audit. The findings stay out of the ledger and the window stays, so they are found again once it ends.
+          if (busy) {
+            yield* stateKey.set(JSON.stringify({ lastCheckedAt: check.sinceMs, lastStatus: "held", lastAuditThread: audit.threadId, reportPath }));
+            return `held (${busy}); proposals saved at ${reportPath}`;
           }
+          yield* Effect.tryPromise(() => runCliIn(m.projectPath, 60000)(["workflow", "start", "factory", "--input", JSON.stringify(payload), "--key", payload.goalId]));
+          goalId = payload.goalId;
+          note = `started Factory goal ${goalId} (${parsed.findings.length} package(s), waiting at gate-plan); proposals at ${reportPath}`;
         }
         appendLedger(m.ledgerFile, parsed.findings.map((f) => ({
           fingerprint: f.fingerprint,

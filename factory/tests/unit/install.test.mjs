@@ -5,7 +5,8 @@ import { mkdtempSync, writeFileSync, existsSync, readFileSync, mkdirSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { install, uninstall, workflowsDir, setupProject, nextStepsMessage } from "../../install.mjs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const fresh = () => { const d = mkdtempSync(join(tmpdir(), "fac-inst-")); return join(d, ".t3", "workflows"); };
 
@@ -87,7 +88,7 @@ test("--home wins over T3CODE_WORKFLOWS, which wins over the default", () => {
   assert.match(workflowsDir({ home: "/h", env: {} }).replaceAll("\\", "/"), /\/h\/\.t3\/workflows$/);
 });
 
-import { workflowsOffMessage } from "../../install.mjs";
+import { commonjsPackageAbove, workflowsOffMessage } from "../../install.mjs";
 test("F-102.S1 with Workflows off the install says how to turn them on; with it on, nothing", () => {
   const dir = fresh(); mkdirSync(join(dir, "..", "userdata"), { recursive: true });
   assert.match(workflowsOffMessage(dir), /Settings > Labs > Workflows/);
@@ -115,4 +116,16 @@ test("nextStepsMessage explains how to open Workflows UI and approve gates via C
   assert.match(msg, /t3 workflow questions/);
   assert.match(msg, /t3 workflow signal/);
   assert.match(msg, /Reload or reopen T3 Code/);
+});
+
+test("F-101 install warns about a package.json that would stop T3 Code loading the workflows", () => {
+  const home = mkdtempSync(join(tmpdir(), "fac-cjs-")), dir = join(home, ".t3", "workflows");
+  const cli = fileURLToPath(new URL("../../install.mjs", import.meta.url));
+  const run = () => spawnSync(process.execPath, [cli, "install", "--home", home], { encoding: "utf8" });
+  writeFileSync(join(home, "package.json"), '{"type":"commonjs"}');
+  const r = run();
+  assert.equal(r.status, 0); assert.match(r.stderr, /cannot load the workflows/);
+  assert.equal(commonjsPackageAbove(dir), join(home, "package.json"));
+  writeFileSync(join(home, "package.json"), "{}");
+  assert.equal(run().stderr, "");
 });

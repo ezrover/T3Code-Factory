@@ -31,7 +31,7 @@ node --test factory/tests/unit/*.test.mjs
 node factory/scripts/privacy-gate.mjs --repo
 ```
 
-A passing run reports zero failures.
+A passing run reports zero failures. GitHub Actions runs the unit tests on every push and pull request.
 
 ## Tests
 
@@ -39,6 +39,7 @@ A passing run reports zero failures.
 
 - `node --test factory/tests/unit/*.test.mjs` runs the unit tests: settings, records, install, git, the launcher, verification, evidence, harness, merge and push, scheduling, intake, monitor, privacy and the pipeline rules.
 - `sh factory/tests/run-all.sh` runs the real-server suites (Windows only: it needs Git Bash and WSL). They drive a throwaway T3 Code server with its own home and the free Replay provider, under WSL on Windows. Results are in `/tmp/all-summary.log`.
+- `node factory/tests/run-local.mjs [suite ...]` runs the same suites on a Mac, using the installed desktop app's CLI. Each suite gets its own throwaway server and T3 home. Logs are in `.archive/.tmp/replay/`.
 - `node factory/tests/status.mjs` regenerates [plan/STATUS.md](https://github.com/ezrover/T3Code-Factory/blob/main/plan/STATUS.md), the status against the requirements.
 
 The Replay provider can't give a real verdict or measure real usage, so a run with a real provider is still needed to prove the agents' work (see `plan/PLAN.md`).

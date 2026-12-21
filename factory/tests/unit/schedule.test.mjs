@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inWorkingWindow, blockOverlap, standingApprovalState, sleepWarning, recoveryAdvice, resolveTemplate, approvalAfterInvalid } from "../../lib/schedule.mjs";
+import { inWorkingWindow, activeGoalReason, standingApprovalState, sleepWarning, recoveryAdvice, resolveTemplate, approvalAfterInvalid } from "../../lib/schedule.mjs";
 import { parseSettings } from "../../lib/settings.mjs";
 
 const at = (h, m = 0) => new Date(2026, 11, 7, h, m);
@@ -12,10 +12,10 @@ test("F-808.S1 working window including midnight wrap; disabled means always", (
   assert.ok(!inWorkingWindow(win("22:00", "06:00"), at(6))); assert.ok(!inWorkingWindow(win("22:00", "06:00"), at(12)));
   assert.ok(inWorkingWindow(win("09:00", "17:00"), at(9))); assert.ok(!inWorkingWindow(win("09:00", "17:00"), at(17)));
 });
-test("F-801.S1 overlapping plans are blocked, disjoint ones are not", () => {
-  const active = [{ goalId: "g1", fileScope: ["src/api/"] }];
-  assert.equal(blockOverlap(["src/api/users"], active).blocked, true); assert.equal(blockOverlap(["src/"], active).blocked, true);
-  assert.equal(blockOverlap(["src/web/"], active).blocked, false); assert.equal(blockOverlap(["src/apix/"], active).blocked, false);
+test("F-801.S1 a project with an active goal gets no second one; other projects are free", () => {
+  const active = [{ goalId: "g1", projectPath: "/a", fileScope: ["src/api/"] }];
+  assert.match(activeGoalReason(active, "/a"), /another goal is active.*g1/);
+  assert.equal(activeGoalReason(active, "/b"), ""); assert.equal(activeGoalReason([], "/a"), "");
 });
 test("F-802.S1..S4 standing approval ends on template change, base leaving scope, 30 days; otherwise valid", () => {
   const ap = { templateHash: "h1", approvedAt: "2026-12-01T00:00:00Z", scope: ["src/"] }; const now = new Date("2026-12-07T00:00:00Z");

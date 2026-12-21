@@ -1,9 +1,8 @@
-import { listThreads } from "./agents.mjs";
 // F-902: after a run, a second model reads only that run's session and fixes what it finds in the Factory itself.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { lastReply, launchPackage, threadText } from "./agents.mjs";
+import { AmbiguousLaunchError, lastReply, launchPackage, listThreads, threadText } from "./agents.mjs";
 import { redact } from "./evidence.mjs";
 import { assertSingleBranch, defaultBranch, enterBranch, git, leaveFactoryBranch, readSettingsFromDefaultBranch } from "./git.mjs";
 import { mergeIntoBase } from "./merge.mjs";
@@ -103,5 +102,5 @@ export async function improveFactory({ repo, project, factory, goal, outcome, si
   install(repo);
   return { status: "improved", reason: `merged ${sha.slice(0, 8)} into ${base} and reinstalled` };
   // An unclear launch may have a live reviewer in this checkout, so only a clear failure leaves the branch.
-  } catch (e) { if (!/ambiguous/i.test(String(e?.message ?? e))) finish(); throw e; }
+  } catch (e) { if (!(e instanceof AmbiguousLaunchError)) finish(); throw e; }
 }

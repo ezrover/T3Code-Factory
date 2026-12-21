@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   appendLedger,
+  auditWindowStart,
   buildMonitorGoalPayload,
   buildMonitorPrompt,
   existingFingerprints,
@@ -15,6 +16,7 @@ import {
   isMonitorDue,
   monitorGoalPrefix,
   monitorRuntimeNotice,
+  monitorWorkDir,
   parseMonitorConfig,
   parseMonitorFindings,
   tryParseMonitorFindings,
@@ -134,7 +136,8 @@ test("ledger round-trip, collector template substitution, prompt, proposals, and
 
   const m = parseMonitorConfig(baseMonitor);
   const threads = [{ threadId: "t1", title: "Episode 55", status: "running", providerInstanceId: "claudeAgent", model: "claude-sonnet-5-5", updatedAt: "2026-12-08T17:40:00Z", settled: false, itemCount: 12 }];
-  const prompt = buildMonitorPrompt({ monitor: m, activeThreads: threads, inventoryPath: "/tmp/inv.json", eventsPath: "/tmp/ev.jsonl", ledgerPath: ledger, knownFingerprints: ["fix-one"], windowStart: "2026-12-08T16:30:00Z", windowEnd: "2026-12-08T17:40:00Z" });
+  const prompt = buildMonitorPrompt({ monitor: m, activeThreads: threads, inventoryPath: "/tmp/inv.json", eventsPath: "/tmp/ev.jsonl", ledgerPath: ledger, knownFingerprints: ["fix-one"], windowStart: "2026-12-08T16:30:00Z", windowEnd: "2026-12-08T17:40:00Z", workDir: "/repo/.agents/work" });
+  assert.match(prompt, /only in \/repo\/\.agents\/work and/);
   assert.match(prompt, /self-improve/);
   assert.match(prompt, /channels\//);
   assert.match(prompt, /fix-one/);
@@ -233,6 +236,12 @@ if (args[0] === "workflow" && args[1] === "store" && args[2] === "list") {
   const monitorCli = fileURLToPath(new URL("../../monitor.mjs", import.meta.url));
   const run = (...a) => execFileSync(process.execPath, [monitorCli, ...a, "--t3", fakeT3, "--base-dir", home], { encoding: "utf8" });
 
+  const tooOften = join(dir, "often.json");
+  writeFileSync(tooOften, JSON.stringify({ ...baseMonitor, intervalMinutes: 30 }));
+  assert.throws(() => run("add", tooOften, "--apply-mode"), /at least 60 minutes/);
+  assert.equal(JSON.parse(readFileSync(sf, "utf8")).projectSettingsOverrides[baseMonitor.projectId].defaultRuntimeMode, "auto", "a refused monitor changes no setting");
+  assert.equal(parseMonitorConfig({ ...baseMonitor, intervalMinutes: 30 }).intervalMinutes, 30, "one stored before the rule still loads");
+
   const added = run("add", cfgPath, "--apply-mode");
   assert.match(added, /every 6h/);
   assert.match(added, /antigravity\/gemini-4-neon \[thought_level=high\]/);
@@ -265,4 +274,23 @@ test("an audit reply whose findings block is not valid JSON is reported, not thr
   assert.deepEqual(bad.findings, []);
   assert.equal(tryParseMonitorFindings("[assistant]\nno block").ok, false);
   assert.equal(tryParseMonitorFindings('[assistant]\n```json\n{"findings": []}\n```').ok, true);
+});
+
+test("F-913 a held monitor keeps its audit window however long the goal runs; a stale one falls back (ticket 22)", () => {
+  const hour = 3600000, nowMs = 100 * hour, at = (prev) => auditWindowStart(prev, { nowMs, lookbackMinutes: 60 });
+  assert.equal(at({}), 99 * hour);
+  assert.equal(at({ lastCheckedAt: 97 * hour, lastStatus: "clean" }), 97 * hour);
+  assert.equal(at({ lastCheckedAt: 50 * hour, lastStatus: "clean" }), 99 * hour);
+  assert.equal(at({ lastCheckedAt: 50 * hour, lastStatus: "held" }), 50 * hour);
+});
+
+test("F-913 the monitor's working folder is ignored by git, keeps proposals and drops old collector files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fac-mon-work-"));
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  const m = parseMonitorConfig({ ...baseMonitor, projectPath: dir, ledgerFile: join(dir, "notes", "ledger.jsonl") });
+  const work = monitorWorkDir(m);
+  for (const f of ["inventory-1.json", "events-1.jsonl", "proposals-1.md", "inventory-mine.json"]) writeFileSync(join(work, f), "x");
+  assert.equal(monitorWorkDir(m), work);
+  assert.deepEqual(readdirSync(work).sort(), [".gitignore", "inventory-mine.json", "proposals-1.md"]);
+  assert.equal(execFileSync("git", ["status", "--porcelain", "-uall"], { cwd: dir, encoding: "utf8" }), "");
 });

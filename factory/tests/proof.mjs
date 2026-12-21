@@ -41,7 +41,7 @@ if (process.argv.includes("--run")) {
   if (process.platform === "win32") {
     const sh = join(git("--exec-path"), "..", "..", "..", "bin", "sh.exe");
     run("Replay on T3 Code 0.1.14", sh, ["-l", "factory/tests/run-all.sh"], "Simulated agents and forge.", (out) =>
-      new Set([...out.matchAll(/^(in-t3-[\w-]+) exit=0 pass=[1-9]\d* fail=0\r?$/gm)].map(m => m[1])).size === 8 && out.trimEnd().endsWith("FINISHED"));
+      new Set([...out.matchAll(/^(in-t3-[\w-]+) exit=0 pass=[1-9]\d* fail=0\r?$/gm)].map(m => m[1])).size === 9 && out.trimEnd().endsWith("FINISHED"));
     if (process.argv.includes("--nightly")) run("T3 Code Nightly", process.execPath, ["factory/tests/nightly.cjs"], "Isolated desktop CLI and gates. No provider call.");
   }
   receipt.finished = new Date().toISOString();

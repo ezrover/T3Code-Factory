@@ -82,7 +82,7 @@ How an issue is taken:
 | `options` or `modelOptions` | `[]` | Model option strings (use one of the two names, not both). |
 | `runtimeMode` | `""` | `approval-required`, `auto-accept-edits`, `auto` or `full-access`. Empty uses the project's `agents.permissionMode`. |
 | `mode` | `factory` | `factory` or `propose`. |
-| `intervalHours` or `intervalMinutes` | 60 minutes | How often the project is checked (use one, not both). The tick is hourly, so anything under 60 minutes still runs hourly. |
+| `intervalHours` or `intervalMinutes` | 60 minutes | How often the project is checked (use one, not both). The monitor ticks once an hour, so `add` refuses anything under 60 minutes. |
 | `lookbackMinutes` | the interval plus 10, at least 70 | How far back to look for recent threads. |
 | `auditTimeoutMinutes` | `25` | How long the audit thread may take. |
 | `baseBranch` | `main` | Base branch for queued goals. |
@@ -96,7 +96,8 @@ How an issue is taken:
 A project is skipped at no model cost when:
 - it isn't due yet;
 - an earlier monitor goal or audit is still open;
+- another goal is active in the project and `mode` is `factory`. The audit is held, and once the goal ends it covers the whole time it waited;
 - it has no active or recent threads;
 - the monitor's provider is below its usage reserve.
 
-Monitor goals don't wait for the working window or for you to be idle. Proposals, inventories and event files go to the system temporary folder, under `agents/<name>/factory-monitor/`.
+Monitor goals don't wait for the working window or for you to be idle. Proposals, inventories and event files go in `monitor-<name>/` beside the ledger, which git ignores. Proposals are kept. Inventories and event files are removed at the next audit.

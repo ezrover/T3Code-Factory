@@ -1,5 +1,5 @@
 // Hourly active-thread self-improvement monitor helpers. Plain Node, no Effect globals.
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ACTIVE, lastReply } from "./agents.mjs";
 import { goalIdFor, overlaps } from "./schedule.mjs";
@@ -33,6 +33,26 @@ export function isMonitorDue(prevState, { nowMs, intervalMinutes = 60, jitterMs 
   const nextDueAt = last + intervalMs;
   const tolerance = Math.min(jitterMs, Math.floor(intervalMs / 4));
   return { due: nowMs + tolerance >= nextDueAt, nextDueAt };
+}
+
+/**
+ * Where the next audit's window starts. A hold keeps its start however long it lasts, so threads finished meanwhile are
+ * still audited; otherwise a start older than the lookback plus six hours (the host was off) is not reached back to.
+ */
+export function auditWindowStart(prevState, { nowMs, lookbackMinutes }) {
+  const fallback = nowMs - lookbackMinutes * 60000;
+  const last = prevState?.lastCheckedAt;
+  if (typeof last !== "number") return fallback;
+  return prevState.lastStatus === "held" || last > fallback - 6 * 3600000 ? last : fallback;
+}
+
+/** The monitor's working folder, beside its ledger and ignored by git. Collector files of earlier audits are removed; proposals stay. */
+export function monitorWorkDir(monitor) {
+  const dir = join(dirname(monitor.ledgerFile), `monitor-${monitor.name}`);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, ".gitignore"), "*\n");
+  for (const f of readdirSync(dir)) if (/^(inventory-\d+\.json|events-\d+\.jsonl)$/.test(f)) rmSync(join(dir, f));
+  return dir;
 }
 
 /** Validate and normalize one project monitor configuration. */
@@ -193,7 +213,7 @@ export function renderCollectorCommand(cmd, vars) {
 }
 
 /** Build the focused, read-only hourly audit prompt for one monitored project. */
-export function buildMonitorPrompt({ monitor, activeThreads, inventoryPath = "", eventsPath = "", collectorError = "", ledgerPath = "", knownFingerprints = [], windowStart, windowEnd }) {
+export function buildMonitorPrompt({ monitor, activeThreads, inventoryPath = "", eventsPath = "", collectorError = "", ledgerPath = "", knownFingerprints = [], windowStart, windowEnd, workDir }) {
   const threadLines = activeThreads.map((t) =>
     `- \`${t.threadId}\` | ${t.status}${t.settled ? " (settled)" : ""} | ${t.providerInstanceId}/${t.model} | items=${t.itemCount} | updated=${t.updatedAt} | ${t.title}`
   ).join("\n");
@@ -206,7 +226,7 @@ WINDOW: ${windowStart} to ${windowEnd}
 
 RULES (STRICT):
 1. Load and follow the \`${monitor.skill}\` skill${monitor.skillPath ? ` at ${monitor.skillPath}` : ""}.
-2. READ-ONLY AUDIT: Do NOT edit, create, delete, stage, commit, or push any repository or harness file. Do NOT spawn subagents, message other threads, or interfere with running production work. Write temporary working files only under /tmp/agents/${monitor.name}/ if needed.
+2. READ-ONLY AUDIT: Do NOT edit, create, delete, stage, commit, or push any repository or harness file. Do NOT spawn subagents, message other threads, or interfere with running production work. If you need temporary files, write them only in ${workDir} and delete them when you finish.
 3. Focus specifically on the active and recently completed T3 Code threads below, looking for concrete, evidence-backed bugs, redundancies, failed tools, broken scripts, and skill improvements.
 4. Respect the project's AGENTS.md and QUALITY.md (targeted checks only; default posture is remove or simplify rather than adding new machinery).
 5. Never propose changes inside excluded live paths: ${excluded}.

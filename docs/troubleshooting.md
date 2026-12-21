@@ -6,6 +6,7 @@
 |---|---|
 | Workflows isn't in T3 Code | Turn on **Settings → Labs → Workflows** for the environment you're viewing, then reload T3 Code. |
 | `t3 workflow` isn't a command | The `t3` on your PATH is too old. Use the [desktop app's CLI](commands.html#using-the-desktop-apps-cli). |
+| T3 Code lists no Factory workflows after the install | A `package.json` with `"type": "commonjs"` in a folder above `~/.t3/workflows`, often your home folder. `install` warns about it. Remove that line. |
 | "another goal is active in this project" | Only one goal runs per project. Wait for it to finish, or cancel it. |
 | A start is refused because of uncommitted changes | Commit or stash your changes to tracked files. The Factory never stashes or discards them for you. |
 | A start is refused because a `factory/*` branch exists | A previous goal left unmerged work. Merge it into your base branch or delete it yourself (`git branch -D factory/<goal>/main`), then start again. |

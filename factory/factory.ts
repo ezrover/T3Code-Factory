@@ -317,7 +317,7 @@ export default workflow(
         if (dead && pick + 1 < chain.length) pick++;
         failure = dead ? "" : r.reason;
         // An unclear launch is retried under the same id, so an existing reviewer is adopted, not duplicated.
-        if (!/ambiguous/.test(r.reason)) attempt++;
+        if (dead || !/ambiguous/.test(r.reason)) attempt++;
         const a = yield* gate(`gate-improve-${n}`, {
           kind: "factory.improve",
           title: `The Factory was not improved after ${p.goalId}: ${r.reason}. Try again?`,

@@ -1,4 +1,5 @@
 import { parseList } from "./cli.mjs";
+import { safeMessage } from "./recovery.mjs";
 // Agent launcher with tracked request ids (F-204, F-207). `runCli(args)` is injected: it runs the `t3` CLI and returns stdout.
 // A launch is exactly-once only when a started thread is positively identified by the request-id token in its title.
 export class AmbiguousLaunchError extends Error {
@@ -60,6 +61,7 @@ export async function launchPackage({ runCli, goal, pkg, attempt, label, message
   const rid = requestId(goal, pkg, attempt);
   const existing = await settle(await findLaunched(runCli, rid));
   if (existing) {
+    await assertTaken(runCli, existing);
     if (wait && ACTIVE.includes(existing.status)) throw new AmbiguousLaunchError(rid, `the adopted thread ${existing.threadId} is still ${existing.status}; resume once it settles`);
     const result = verifyMode(existing, { rid, adopted: true }, approvedMode);
     if (wait) await reportTo(runCli, report, result);
@@ -76,6 +78,7 @@ export async function launchPackage({ runCli, goal, pkg, attempt, label, message
   const found = await settle(await findLaunched(runCli, rid));
   if (found && wait && ACTIVE.includes(found.status)) throw new AmbiguousLaunchError(rid, `thread ${found.threadId} is still ${found.status}; it may be waiting for your approval. Answer Retry once it settles`);
   if (found) {
+    await assertTaken(runCli, found);
     const result = verifyMode(found, { rid, adopted: replyLost }, approvedMode);
     if (wait) await reportTo(runCli, report, result);
     return result;
@@ -84,8 +87,16 @@ export async function launchPackage({ runCli, goal, pkg, attempt, label, message
 }
 
 const ORDER = ["approval-required", "auto-accept-edits", "auto", "full-access"];
+/** A thread that died is refused with its provider and T3 Code's own error, so the owner can tell a usage limit from a crash. */
+async function assertTaken(runCli, thread) {
+  if (!["failed", "cancelled", "interrupted", "rolled_back"].includes(thread.status)) return;
+  let error = "";
+  try { error = JSON.parse(await runCli(["thread", "show", thread.threadId, "--messages", "1", "--json"])).error; } catch { /* the status alone still refuses it */ }
+  const model = [thread.providerInstanceId, thread.model].filter(Boolean).join("/");
+  const why = [model, error && safeMessage(error), thread.snoozedUntil && `snoozed until ${thread.snoozedUntil}`].filter(Boolean).join("; ");
+  throw new Error(`thread ${thread.threadId} ended as ${thread.status}; its work is not taken${why ? ` (${why})` : ""}`);
+}
 function verifyMode(thread, extra, approvedMode) {
-  if (["failed", "cancelled", "interrupted", "rolled_back"].includes(thread.status)) throw new Error(`thread ${thread.threadId} ended as ${thread.status}; its work is not taken`);
   if (approvedMode && !ORDER.includes(thread.runtimeMode)) throw new Error(`thread ${thread.threadId} reports no known permission mode`);
   // Full access is used only when the owner's own starting thread has it (owner decision 2026-12-07).
   if (thread.runtimeMode === "full-access" && approvedMode !== "full-access") throw new FullAccessError(thread.threadId);

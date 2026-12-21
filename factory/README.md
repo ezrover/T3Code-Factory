@@ -24,21 +24,21 @@ Run these from the Factory checkout. Commands that call T3 Code take `--t3 <path
 | Install or upgrade the workflows | `node factory/install.mjs install [--home <user home>] [--force]` |
 | Remove them | `node factory/install.mjs uninstall [--home <user home>] [--force]` |
 | Set up a project | `node factory/install.mjs setup --project <repo> [--project-id <id>] [--runtime-mode <mode>] [--agents-repo <folder>]` (see [INSTALL.md](../INSTALL.md#setup)) |
-| Start a goal from a thread | `node factory/start.mjs goal.json --thread <thread id> [--t3 <path>] [--base-dir <T3 home>]`. Agents use that thread's provider, model, effort and runtime mode, and report to it. It sets the project's runtime mode in T3 Code to match, and warns if `.factory.json` has uncommitted changes. |
+| Start a goal from a thread | `node factory/start.mjs goal.json --thread <thread id> [--t3 <path>] [--base-dir <T3 home>]`. Agents use that thread's provider, model, effort and runtime mode, and report to it. It refuses to start, changing nothing, if Workflows is off. Otherwise it sets the project's runtime mode in T3 Code to match, and warns if `.factory.json` has uncommitted changes. |
 | Check a goal offline | `node factory/start.mjs goal.json --check` checks required fields, package dependencies and criterion coverage. It prints the package order without contacting T3 Code or changing settings. It cannot verify provider access, the checkout or packages that planners have yet to write. |
 | Start a goal directly | `t3 workflow start factory --input '<goal JSON>' --key <unique key>` |
 | See what's waiting for you | `t3 workflow questions`, or **Open workflows → Needs you** in T3 Code |
 | Answer a question | `t3 workflow signal '{"choice":"Approve"}' --run <run id> --wait <gate id>`. A choice that needs a reason: `'{"choice":"Reject","reason":"..."}'` |
-| One-page status of every run | `node factory/runs.mjs [--out <file>] [--limit <n>]`. Sections: Needs you, Running or waiting, Paused (with the reason), Skipped (with the reason), Other states, Ended. `--limit` is 100 by default (1–500). |
+| One-page status of every run | `node factory/runs.mjs [--out <file>] [--limit <n>] [--t3 <path>] [--base-dir <T3 home>]`. Sections: Needs you, Running or waiting, Paused (with the reason), Skipped (with the reason), Other states, Ended. `--limit` is 100 by default (1–500). |
 | Inspect runs | `t3 workflow list [--status skipped]`, `t3 workflow show <run id>` |
-| Stop a goal | `t3 workflow cancel <run id> --reason '<why>'`, then `node factory/stop.mjs <goalId> --project <repo> [--folder <records folder>]` (see [Stopping a goal](#stopping-a-goal)) |
+| Stop a goal | `t3 workflow cancel <run id> --reason '<why>'`, then `node factory/stop.mjs <goalId> --project <repo> [--folder <records folder>] [--t3 <path>] [--base-dir <T3 home>]` (see [Stopping a goal](#stopping-a-goal)) |
 | Approve a recurring or webhook template | `node factory/approve.mjs <template> [--t3 <path>] [--base-dir <T3 home>]` (see [INSTALL.md](../INSTALL.md#recurring-and-webhook-goals)) |
 | Manage project monitors | `node factory/monitor.mjs add <config.json> [--apply-mode]`, `list`, `enable <name>`, `disable <name>`, `remove <name>`, `run-now` (see [INSTALL.md](../INSTALL.md#project-monitor)) |
 | Judge a proposed change to your rules repository | `node factory/evaluate-proposal.mjs <cases.mjs> --goal-dir <goal records folder> --agents <rules repository>`. Writes `proposals/<name>.json`; exit code 0 means it can be adopted. |
 | Run the unit tests | `node --test factory/tests/unit/*.test.mjs` |
 | Privacy gate | `node factory/scripts/privacy-gate.mjs --install-hooks` (checks every commit, commit message and push, including PDF text), `--repo` (working tree, history and git identity), `--staged`, `--all-commits` |
 
-T3 home folder: `--base-dir`, then `T3CODE_HOME`, then `~/.t3`. `install` takes `--home <user home>` instead, and `stop.mjs` and `runs.mjs` always use the `t3` CLI's own home.
+T3 home folder: `--base-dir`, then `T3CODE_HOME`, then `~/.t3`. `install` takes `--home <user home>` instead.
 
 ## Using the desktop app's CLI
 
@@ -127,14 +127,13 @@ A question left unanswered is asked once more, as `<gate>-reminder`, after `limi
 
 | Check | Applies to | Result |
 |---|---|---|
-| Another goal active in the project, or the same `goalId` already active | every start | Refused: "another goal is active in this project" |
+| Another goal active in the project, or the same `goalId` already active | every start | Refused: "another goal is active in this project". Recurring and webhook starts are skipped before they begin. A monitor that queues goals holds its audit, and later covers the time it waited. |
 | Uncommitted changes to tracked files, a leftover `factory/*` branch, or a Factory worktree | every start | Refused, with the reason |
 | An existing goal branch that doesn't come from the base branch | every start | Refused |
 | Project runtime mode above the approved mode | every agent launch, and the monitor audit | Launch refused |
 | `verification.crossFamily: require` with the verifier on the authors' provider | every start | Refused |
 | Working window closed | recurring, webhook, intake | Skipped |
 | Standing approval missing, changed, too old, or the base changed outside its scope | recurring, webhook | Skipped; a stale approval is deleted |
-| File scope overlaps an active goal in the same project | recurring, webhook, monitor | Skipped (the one-goal rule usually refuses first) |
 | Uncommitted changes to tracked files, a `factory/*` branch, or a Factory worktree in the project folder | recurring, webhook, intake | Skipped before anything is claimed or started, so an issue is never left claimed |
 | You worked in the project within `limits.ownerIdleMinutes` | recurring, webhook, intake | Skipped |
 | A provider below its usage reserve (`limits.quotaReservePercent`): authors, verifiers and the closing reviewer | recurring, webhook, intake | Skipped |
@@ -158,7 +157,7 @@ Each run that used agents ends with a review of the Factory itself, unless `impr
 - **Who reviews.** A second model chosen by the authors' provider from `improvement.reviewers`. By default, Codex reviews Claude and Antigravity runs, and Claude reviews Codex runs, at medium effort.
 - **What it does.** It reads only that run's threads, fixes what it finds anywhere in the Factory repository, and commits on `factory/improve/<goal>-<time>`.
 - **When a fix lands.** Only if it leaves nothing open and the Factory's `improvement.testCommand` passes is it merged into the Factory's default branch and reinstalled.
-- **When it fails.** You're asked at `gate-improve-<n>`. If the reviewer's thread died, the Factory moves to the next reviewer in the fallback chain by itself. You can also choose **Retry with another reviewer**, or **Skip**.
+- **When it fails.** You're asked at `gate-improve-<n>`. The question gives the reason, including T3 Code's own error when the reviewer's thread died (a usage limit, for example). In that case the Factory moves to the next reviewer in the fallback chain by itself. You can also choose **Retry with another reviewer**, or **Skip**.
 
 The Factory repository must be a T3 Code project. A cancelled run has no review.
 
@@ -175,7 +174,7 @@ The Factory repository must be a T3 Code project. A cancelled run has no review.
   The folder is added to `.git/info/exclude` and committed to the hidden ref `refs/factory/<goal>/records`, which is never merged or pushed.
 - **Large evidence:** files over `evidence.maxFileMB` stay in `.git/factory-evidence/<goal>/`, linked by hash.
 - **Git:** the branch `factory/<goal>/main`, the hidden refs `refs/factory/<goal>/{tip,round,records}`, and the merge commit on your base branch.
-- **Monitor:** `.agents/factory-monitor/ledger.jsonl` (or the monitor's `ledgerFile`).
+- **Monitor:** `.agents/factory-monitor/ledger.jsonl` (or the monitor's `ledgerFile`), and beside it `monitor-<name>/` with its proposals, which git ignores.
 
 **In your home folder:**
 - The workflows in `~/.t3/workflows`.
@@ -208,6 +207,7 @@ Before starting a worker, Factory checks that the project ID belongs to the chos
 
 - `node --test factory/tests/unit/*.test.mjs` runs the unit tests: settings, records, install, git, the launcher, verification, evidence, harness, merge and push, scheduling, intake, monitor, privacy and the pipeline rules.
 - `sh factory/tests/run-all.sh` runs the real-server suites (Windows only: it needs Git Bash and WSL). They drive a throwaway T3 Code server with its own home and the free Replay provider, under WSL on Windows. Results are in `/tmp/all-summary.log`.
+- `node factory/tests/run-local.mjs [suite ...]` runs the same suites on a Mac, using the installed desktop app's CLI. Each suite gets its own throwaway server and T3 home. Logs are in `.archive/.tmp/replay/`.
 - `node factory/tests/status.mjs` regenerates [plan/STATUS.md](../plan/STATUS.md), the status against the requirements.
 
 The Replay provider can't give a real verdict or measure real usage, so a run with a real provider is still needed to prove the agents' work (see `plan/PLAN.md`).

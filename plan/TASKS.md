@@ -106,7 +106,7 @@ Blocked by: none
 Found 2026-12-09 while comparing Factory implementations. A live `factory-monitor` run is paused at step `dispatch-<monitor>` with "Expected ',' or '}' after property value in JSON" (the audit reply's last fenced json block did not parse). `parseMonitorFindings` throws on a malformed block, which pauses the whole tick. Decide whether a malformed block should record the failure and skip that monitor (keeping `lastCheckedAt`), and add a unit test with a malformed block.
 
 ## 18-improve-failure-reason
-Status: needs-triage
+Status: done 2026-12-21: a dead thread's refusal carries its provider, model, T3 Code's error (redacted) and snooze time; unit-tested with a failed thread
 Type: bug
 Blocked by: none
 Found 2026-12-09 from a run whose three `improve-*` attempts failed on a provider usage limit. `verifyMode` in `factory/lib/agents.mjs` throws "thread <id> ended as failed; its work is not taken" and drops the thread's last error (title and text), its provider and model, and `snoozedUntil`, so `gate-improve-*` never says why. Carry that error into the thrown message and test it with a failed-thread fixture.
@@ -135,25 +135,25 @@ Type: task
 Blocked by: none.
 
 ## 22-monitor-held-finding-never-queued
-Status: needs-triage
+Status: done 2026-12-21: the monitor holds its audit while a goal is active and keeps held findings out of the ledger (`in-t3-monitor.mjs`)
 Type: bug
 Blocked by: none
 Found 2026-12-09 in the docs audit. In `factory/factory-monitor.ts` (around line 200), a finding held back because its scope overlaps an active goal is still written to the ledger as `proposed`, so later ticks treat it as known and never queue it. Record held findings so they are retried once the overlap clears.
 
 ## 23-redundant-scope-overlap-check
-Status: needs-triage
+Status: done 2026-12-21: `blockOverlap` replaced by `activeGoalReason`, the one-goal rule; F-801 updated
 Type: task
 Blocked by: none
 Found 2026-12-09 in the docs audit. Since ADR-12, `factory.ts` registration refuses any second goal in a project, so `blockOverlap` in `factory-hook.ts`, `factory-recurring.ts` and `factory-monitor.ts` (filtered to the same project) can never decide anything the one-goal rule has not. Remove it or give it a cross-project purpose, and update F-801.
 
 ## 24-start-ignores-t3code-home
-Status: needs-triage
+Status: done 2026-12-21: `start.mjs` refuses when Workflows is off, before any write (it already honored `T3CODE_HOME`); `stop.mjs` and `runs.mjs` take `--base-dir`; one `t3Command` helper serves every command
 Type: bug
 Blocked by: none
 Found 2026-12-09 in the docs audit. `factory/start.mjs` reads `~/.t3` directly (around line 29), ignoring `T3CODE_HOME` (which `monitor.mjs` honors), and never checks `workflowsEnabled` before writing the project mode. `stop.mjs` and `runs.mjs` take no `--base-dir`. Make the home-folder flags consistent across the commands.
 
 ## 25-monitor-interval-below-trigger
-Status: needs-triage
+Status: done 2026-12-21: `monitor.mjs add` refuses an interval under 60 minutes; one stored earlier still loads
 Type: bug
 Blocked by: none
 Found 2026-12-09 in the docs audit. `lib/monitor.mjs` accepts `intervalMinutes` below 60, but `factory-monitor.ts` ticks on `every("1 hour")`, so a shorter interval silently runs hourly. Refuse values under 60 or document the floor in the `add` output (INSTALL.md now states it).
@@ -169,3 +169,21 @@ Status: needs-triage
 Type: task
 Blocked by: none
 Found 2026-12-09. `readyIssues` reads the oldest 50 open issues with the ready label in one GraphQL call. If all 50 are refused (labelled by a stranger, edited after the label), a valid 51st waits until one of them is relabelled or closed. Page the query only if a repository ever gets there.
+
+## 29-design-document-build-script-missing
+Status: needs-triage
+Type: task
+Blocked by: the owner's copy of the script
+Found 2026-12-21. `AGENTS.md` says to rebuild `factory.html` and `factory.pdf` with `.agents/build/build.sh`, but `.agents/` is git-ignored, so a clone has no such script. Three statements in `factory.md` (Concurrency, Project monitor, the traceability row for F-801) still describe the file-scope check removed by ticket 23 and the sub-hourly interval refused by ticket 25; they wait for the script so the three files stay in step. Track the script outside `.agents/`, then update them.
+
+## 30-commonjs-package-json-above-the-workflows
+Status: done 2026-12-21: `install` warns and names the file
+Type: bug
+Blocked by: none
+Found 2026-12-21. A `package.json` with `"type": "commonjs"` (what `npm init` writes) in any folder above the installed workflows, such as the user's home, stops T3 Code loading every workflow: "Cannot use import statement outside a module". The install reports success.
+
+## 31-windows-suite-runner-writes-to-tmp
+Status: needs-triage
+Type: task
+Blocked by: a Windows machine to test on
+Found 2026-12-21. `run-all.sh`, `run-isolated.sh`, `proof.mjs` and `nightly.cjs` write logs, a lock and evidence to the system temporary folder. Move them under `.archive/.tmp/`, as `run-local.mjs` does.

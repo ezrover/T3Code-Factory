@@ -32,6 +32,10 @@ export async function startHarness({ t3: t3rel, port = 3999, replaySrc, extraSet
           let reply = asked.includes("Baseline:") ? "Baseline: the checks ran.\\nDone." : "Done.";
           if (asked.includes("independent verifier") && asked.includes("must-fail")) reply = "VERDICT: fail";
           else if (asked.includes("independent verifier")) reply = "Checked the commit.\\nVERDICT: pass";
+          else if (asked.includes("self-improvement audit")) {
+            if (NodeFS.existsSync(session.cwd + "/slow-audit")) execFileSync("sleep", ["15"]);
+            reply = "Audited.\\n\`\`\`json\\n" + JSON.stringify({ findings: [{ fingerprint: "fix-one", title: "Fix one", summary: "seen", criterion: "one works", fileScope: ["one.txt"], checks: [], message: "write-file:one.txt" }] }) + "\\n\`\`\`";
+          }
           else {
             const named = /write-file:([a-z0-9._-]+)/.exec(asked)?.[1];
             if (named) {

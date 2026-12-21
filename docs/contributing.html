@@ -52,7 +52,8 @@ audit</h2>
 repository root, run:</p>
 <pre class="sh"><code>node --test factory/tests/unit/*.test.mjs
 node factory/scripts/privacy-gate.mjs --repo</code></pre>
-<p>A passing run reports zero failures.</p>
+<p>A passing run reports zero failures. GitHub Actions runs the unit
+tests on every push and pull request.</p>
 <h2 id="tests">Tests</h2>
 <ul>
 <li><p>Run <code>node factory/tests/proof.mjs --run</code> to record
@@ -70,6 +71,10 @@ and the pipeline rules.</p></li>
 suites (Windows only: it needs Git Bash and WSL). They drive a throwaway
 T3 Code server with its own home and the free Replay provider, under WSL
 on Windows. Results are in <code>/tmp/all-summary.log</code>.</p></li>
+<li><p><code>node factory/tests/run-local.mjs [suite ...]</code> runs
+the same suites on a Mac, using the installed desktop app's CLI. Each
+suite gets its own throwaway server and T3 home. Logs are in
+<code>.archive/.tmp/replay/</code>.</p></li>
 <li><p><code>node factory/tests/status.mjs</code> regenerates <a
 href="https://github.com/ezrover/T3Code-Factory/blob/main/plan/STATUS.md">plan/STATUS.md</a>,
 the status against the requirements.</p></li>

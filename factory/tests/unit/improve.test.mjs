@@ -88,6 +88,7 @@ test("F-902 reviewerChain orders fallback reviewers and reviewerThreadFailed det
   assert.equal(new Set(chain.map((r) => `${r.provider}/${r.model}`)).size, chain.length);
   assert.equal(reviewerChain({ x: { provider: "p", model: "m", options: [] } }, { provider: "p", model: "m" }).length, 1);
   assert.ok(reviewerThreadFailed("thread t ended as failed; its work is not taken"));
+  assert.ok(reviewerThreadFailed("thread t ended as failed; its work is not taken (codex/m; usage limit)"));
   assert.ok(!reviewerThreadFailed("the reviewer left findings unfixed"));
   assert.ok(!reviewerThreadFailed("the unit tests failed on abc: job ended as failed; its work is not taken"));
 });
@@ -98,6 +99,13 @@ test("F-902 a reviewer thread that dies leaves the checkout on the base branch w
   await assert.rejects(improveFactory({ repo: s.repo, project: async (a) => (a[1] === "list" ? JSON.stringify([{ threadId: "now", title: "B [factory:g:pkg-1:2]", createdAt: new Date(2000).toISOString(), status: "completed" }]) : "log"), factory: dead, goal: "g", outcome: "accepted", since: 1000, attempt: 1, reviewer: { provider: "codex", model: "m", modelOptions: [] }, approvedMode: "auto", settleMs: 0 }), /ended as failed/);
   assert.equal(g(s.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main");
   assert.equal(g(s.repo, "branch", "--list", "factory/*"), "");
+});
+
+test("F-902 a dead reviewer whose own error says 'ambiguous' still leaves the checkout on the base branch", async () => {
+  const s = setup({ reply: fixed, change: false });
+  const dead = async (args) => (args[1] === "list" ? JSON.stringify([{ threadId: "r", title: "Improve [factory:g:improve:1000-1]", runtimeMode: "auto", status: "failed" }]) : JSON.stringify({ error: "ambiguous model name" }));
+  await assert.rejects(improveFactory({ repo: s.repo, project: async (a) => (a[1] === "list" ? JSON.stringify([{ threadId: "now", title: "B [factory:g:pkg-1:2]", createdAt: new Date(2000).toISOString(), status: "completed" }]) : "log"), factory: dead, goal: "g", outcome: "accepted", since: 1000, attempt: 1, reviewer: { provider: "codex", model: "m", modelOptions: [] }, approvedMode: "auto", settleMs: 0 }), /ambiguous model name/);
+  assert.equal(g(s.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main");
 });
 
 test("F-809 a reviewer whose provider is short of usage is passed over for the next in the chain", () => {

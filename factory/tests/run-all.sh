@@ -12,7 +12,7 @@ echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"' EXIT
 rm -f /tmp/all-summary.log
 failed=0
-for t in in-t3-phase1 in-t3-phase2 in-t3-rounds in-t3-cycle in-t3-restart in-t3-phase8 in-t3-allpass in-t3-launch; do
+for t in in-t3-phase1 in-t3-phase2 in-t3-rounds in-t3-cycle in-t3-restart in-t3-phase8 in-t3-allpass in-t3-launch in-t3-monitor; do
   timeout 480 wsl -d Ubuntu -u root -- sh "$TESTS/run-isolated.sh" "$TESTS" "$(wsl -d Ubuntu -u root -- wslpath -u "$(cygpath -am "$HOME/.t3")")" $t.mjs "$TESTS/vendor/replay" > /tmp/all-$t.log 2>&1
   code=$?
   if [ "$code" -ne 0 ]; then failed=1; fi

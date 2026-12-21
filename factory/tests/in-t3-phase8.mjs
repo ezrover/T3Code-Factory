@@ -1,4 +1,4 @@
-// F-807/F-801/F-802: webhook trigger resolves a stored template, needs a valid standing approval, blocks overlap; then reaches the plan gate.
+// F-807/F-801/F-802: webhook trigger resolves a stored template, needs a valid standing approval, skips while a goal is active; then reaches the plan gate.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -30,19 +30,19 @@ try {
   await post(); await sleep(6000);
   const list2 = h.cli("workflow", "list").stdout;
   note("F-807.S1 with approval the hook reaches the Factory plan step (a plan gate waits)", /factory\.plan/.test(h.cli("workflow", "questions", "--kind", "factory.plan").stdout), list2);
-  // F-801.S1: the first Factory (still at its plan gate) holds its scope in factory/active; a second start with an overlapping scope is skipped by the trigger.
+  // F-801.S1: the first Factory (still at its plan gate) is listed in factory/active; a second start in the project is skipped by the trigger.
   const active = h.cli("workflow", "store", "list", "factory/active").stdout;
   note("a running Factory registers its file scope in factory/active", /src/.test(active), active);
   await post(); await sleep(3500);
   const skipped = h.cli("workflow", "list", "--status", "skipped").stdout;
   const factoryRuns = h.cli("workflow", "list").stdout.split(String.fromCharCode(10)).filter((l) => /\sfactory\s/.test(l) && /waiting|running/.test(l)).length;
-  note("F-801.S1 overlapping scope: the second hook run is skipped with the overlap reason and no second Factory starts", /overlaps active Factory/.test(skipped) && factoryRuns === 1, skipped + " | factory runs " + factoryRuns);
-  // The daily trigger, started by hand: it must accept the approval approve.mjs wrote (same hash) and only then stop on overlap.
+  note("F-801.S1 the second hook run is skipped because a goal is active, and no second Factory starts", /another goal is active in this project/.test(skipped) && factoryRuns === 1, skipped + " | factory runs " + factoryRuns);
+  // The daily trigger, started by hand: it must accept the approval approve.mjs wrote (same hash) and only then stop on the active goal.
   h.cli("workflow", "store", "set", "factory/recurring", JSON.stringify("nightly"));
   const st = h.cli("workflow", "start", "factory-recurring", "--input", JSON.stringify({ scheduledAt: new Date().toISOString() }), "--key", "rec1");
   await sleep(6000);
   const rec = h.cli("workflow", "list", "--status", "skipped").stdout.split(String.fromCharCode(10)).filter((l) => /factory-recurring/.test(l)).join(" ");
-  note("the recurring trigger accepts the same approval and skips only for overlap", /overlaps active Factory/.test(rec), rec || st.stdout + st.stderr);
+  note("the recurring trigger accepts the same approval and skips only for the active goal", /another goal is active in this project/.test(rec), rec || st.stdout + st.stderr);
   // An approval that stopped being valid is removed, so restoring the old template does not bring it back.
   h.cli("workflow", "store", "set", "factory/templates/nightly", JSON.stringify(JSON.stringify({ ...tpl, goal: "Changed" })));
   await post(); await sleep(4000);

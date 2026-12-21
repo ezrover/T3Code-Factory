@@ -41,5 +41,11 @@ export function resolveT3(name = "t3", { platform = process.platform, where = (n
   return exe[1];
 }
 
+/** The program and arguments that run one `t3` command: a server script needs Node, and every command takes the T3 home. */
+export function t3Command(t3, args, base) {
+  const all = [...args, ...(base ? ["--base-dir", base] : [])];
+  return /\.m?js$/.test(t3) ? [process.execPath, [t3, ...all]] : [t3, all];
+}
+
 /** How a workflow step calls the server's own CLI. In the desktop app the executable is Electron, which needs the server script first. */
 export const selfCli = (args, proc = process) => [proc.execPath, proc.versions.electron ? [proc.argv[1], ...args] : args];

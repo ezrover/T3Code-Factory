@@ -244,8 +244,9 @@ or not it is due.</p></li>
 <tr>
 <td><code>intervalHours</code> or <code>intervalMinutes</code></td>
 <td>60 minutes</td>
-<td>How often the project is checked (use one, not both). The tick is
-hourly, so anything under 60 minutes still runs hourly.</td>
+<td>How often the project is checked (use one, not both). The monitor
+ticks once an hour, so <code>add</code> refuses anything under 60
+minutes.</td>
 </tr>
 <tr>
 <td><code>lookbackMinutes</code></td>
@@ -303,12 +304,17 @@ their threads.</td>
 <ul>
 <li>it isn't due yet;</li>
 <li>an earlier monitor goal or audit is still open;</li>
+<li>another goal is active in the project and <code>mode</code> is
+<code>factory</code>. The audit is held, and once the goal ends it
+covers the whole time it waited;</li>
 <li>it has no active or recent threads;</li>
 <li>the monitor's provider is below its usage reserve.</li>
 </ul>
 <p>Monitor goals don't wait for the working window or for you to be
-idle. Proposals, inventories and event files go to the system temporary
-folder, under <code>agents/&lt;name&gt;/factory-monitor/</code>.</p>
+idle. Proposals, inventories and event files go in
+<code>monitor-&lt;name&gt;/</code> beside the ledger, which git ignores.
+Proposals are kept. Inventories and event files are removed at the next
+audit.</p>
 </article>
     <div class="pager"><a href="branches.html"><small>Previous</small>Branches and stopping</a><a class="next" href="settings.html"><small>Next</small>Settings</a></div>
     <footer>Copyright © 2026 <a href="https://HMI2.com">HMI2.com</a> · MIT licensed · <a href="automation.md">This page as Markdown</a> · <a href="llms.txt">llms.txt</a></footer>

@@ -1,7 +1,7 @@
 // Webhook trigger for the Factory (F-807). POST {"template":"<name>"} to the hook URL from `t3 workflow hooks`.
 import { execFile } from "node:child_process";
 import { selfCli } from "./factory-lib/cli.mjs";
-import { resolveTemplate, standingApprovalState, blockOverlap, inWorkingWindow, templateHashOf, baseChangedSince, approvalAfterInvalid, goalIdFor } from "./factory-lib/schedule.mjs";
+import { resolveTemplate, standingApprovalState, activeGoalReason, inWorkingWindow, templateHashOf, baseChangedSince, approvalAfterInvalid, goalIdFor } from "./factory-lib/schedule.mjs";
 import { readSettingsFromDefaultBranch } from "./factory-lib/git.mjs";
 import { admitStart } from "./factory-lib/quota.mjs";
 
@@ -27,9 +27,8 @@ export default workflow(
         if (!state.valid && Option.isSome(ap)) yield* store.entry(`factory/approvals/${parsed.template}`, Schema.String).update((cur) => approvalAfterInvalid(Option.isSome(cur) ? cur.value : undefined, ap.value));
         if (!state.valid) return { ok: false, reason: `needs approval: ${state.reason}`, payload: "" };
         const active = yield* store.entry("factory/active", Schema.String).get;
-        const scope = [...(merged.fileScope ?? []), ...(merged.packages ?? []).flatMap((k: any) => k.fileScope ?? [])];
-        const clash = blockOverlap(scope, (Option.isSome(active) ? JSON.parse(active.value) : []).filter((f: any) => f.projectPath === merged.projectPath));
-        if (clash.blocked) return { ok: false, reason: String(clash.reason), payload: "" };
+        const busy = activeGoalReason(Option.isSome(active) ? JSON.parse(active.value) : [], merged.projectPath);
+        if (busy) return { ok: false, reason: busy, payload: "" };
         return { ok: true, reason: "", payload: JSON.stringify({ ...merged, goalId: goalIdFor(parsed.template, Date.now()) }) };
       }),
     );

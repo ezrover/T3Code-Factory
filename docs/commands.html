@@ -54,7 +54,8 @@ too old.</p>
 <td>Start a goal from a thread</td>
 <td><code>node factory/start.mjs goal.json --thread &lt;thread id&gt; [--t3 &lt;path&gt;] [--base-dir &lt;T3 home&gt;]</code>.
 Agents use that thread's provider, model, effort and runtime mode, and
-report to it. It sets the project's runtime mode in T3 Code to match,
+report to it. It refuses to start, changing nothing, if Workflows is
+off. Otherwise it sets the project's runtime mode in T3 Code to match,
 and warns if <code>.factory.json</code> has uncommitted changes.</td>
 </tr>
 <tr>
@@ -82,7 +83,7 @@ A choice that needs a reason:
 </tr>
 <tr>
 <td>One-page status of every run</td>
-<td><code>node factory/runs.mjs [--out &lt;file&gt;] [--limit &lt;n&gt;]</code>.
+<td><code>node factory/runs.mjs [--out &lt;file&gt;] [--limit &lt;n&gt;] [--t3 &lt;path&gt;] [--base-dir &lt;T3 home&gt;]</code>.
 Sections: Needs you, Running or waiting, Paused (with the reason),
 Skipped (with the reason), Other states, Ended. <code>--limit</code> is
 100 by default (1–500).</td>
@@ -96,7 +97,7 @@ Skipped (with the reason), Other states, Ended. <code>--limit</code> is
 <td>Stop a goal</td>
 <td><code>t3 workflow cancel &lt;run id&gt; --reason '&lt;why&gt;'</code>,
 then
-<code>node factory/stop.mjs &lt;goalId&gt; --project &lt;repo&gt; [--folder &lt;records folder&gt;]</code>
+<code>node factory/stop.mjs &lt;goalId&gt; --project &lt;repo&gt; [--folder &lt;records folder&gt;] [--t3 &lt;path&gt;] [--base-dir &lt;T3 home&gt;]</code>
 (see <a href="branches.html#stopping-a-goal">Stopping a goal</a>)</td>
 </tr>
 <tr>
@@ -134,9 +135,7 @@ can be adopted.</td>
 </table></div>
 <p>T3 home folder: <code>--base-dir</code>, then
 <code>T3CODE_HOME</code>, then <code>~/.t3</code>. <code>install</code>
-takes <code>--home &lt;user home&gt;</code> instead, and
-<code>stop.mjs</code> and <code>runs.mjs</code> always use the
-<code>t3</code> CLI's own home.</p>
+takes <code>--home &lt;user home&gt;</code> instead.</p>
 <h2 id="using-the-desktop-apps-cli">Using the desktop app's CLI</h2>
 <p>If <code>t3 workflow --help</code> fails, the <code>t3</code> on your
 PATH is older than your desktop app. Use the app's own CLI.</p>

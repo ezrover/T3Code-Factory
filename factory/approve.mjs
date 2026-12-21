@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { resolveTemplate, templateHashOf } from "./lib/schedule.mjs";
 import { readSettingsFromDefaultBranch } from "./lib/git.mjs";
-import { resolveT3, options, reportFailure } from "./lib/cli.mjs";
+import { resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
 
 try {
   const [name, ...rest] = process.argv.slice(2);
@@ -12,10 +12,7 @@ try {
   if (!name) { console.error("usage: node factory/approve.mjs <template> [--t3 <binary>] [--base-dir <dir>]"); process.exit(2); }
   const t3 = resolveT3(opt("--t3", "t3"));
   const base = opt("--base-dir");
-  const cli = (...args) => {
-    const all = [...args, ...(base ? ["--base-dir", base] : [])];
-    return /\.m?js$/.test(t3) ? execFileSync(process.execPath, [t3, ...all], { encoding: "utf8" }) : execFileSync(t3, all, { encoding: "utf8" });
-  };
+  const cli = (...args) => execFileSync(...t3Command(t3, args, base), { encoding: "utf8" });
   const entries = JSON.parse(cli("workflow", "store", "list", `factory/templates/${name}`, "--json"));
   let value = entries.find((e) => e.key === `factory/templates/${name}`)?.value;
   if (value === undefined) throw new Error(`no template stored at factory/templates/${name}`);

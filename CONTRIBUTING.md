@@ -31,4 +31,4 @@ node --test factory/tests/unit/*.test.mjs
 node factory/scripts/privacy-gate.mjs --repo
 ```
 
-A passing run reports zero failures.
+A passing run reports zero failures. GitHub Actions runs the unit tests on every push and pull request.

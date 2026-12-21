@@ -7,7 +7,7 @@ Each run that used agents ends with a review of the Factory itself, unless `impr
 - **Who reviews.** A second model chosen by the authors' provider from `improvement.reviewers`. By default, Codex reviews Claude and Antigravity runs, and Claude reviews Codex runs, at medium effort.
 - **What it does.** It reads only that run's threads, fixes what it finds anywhere in the Factory repository, and commits on `factory/improve/<goal>-<time>`.
 - **When a fix lands.** Only if it leaves nothing open and the Factory's `improvement.testCommand` passes is it merged into the Factory's default branch and reinstalled.
-- **When it fails.** You're asked at `gate-improve-<n>`. If the reviewer's thread died, the Factory moves to the next reviewer in the fallback chain by itself. You can also choose **Retry with another reviewer**, or **Skip**.
+- **When it fails.** You're asked at `gate-improve-<n>`. The question gives the reason, including T3 Code's own error when the reviewer's thread died (a usage limit, for example). In that case the Factory moves to the next reviewer in the fallback chain by itself. You can also choose **Retry with another reviewer**, or **Skip**.
 
 The Factory repository must be a T3 Code project. A cancelled run has no review.
 
@@ -24,7 +24,7 @@ The Factory repository must be a T3 Code project. A cancelled run has no review.
   The folder is added to `.git/info/exclude` and committed to the hidden ref `refs/factory/<goal>/records`, which is never merged or pushed.
 - **Large evidence:** files over `evidence.maxFileMB` stay in `.git/factory-evidence/<goal>/`, linked by hash.
 - **Git:** the branch `factory/<goal>/main`, the hidden refs `refs/factory/<goal>/{tip,round,records}`, and the merge commit on your base branch.
-- **Monitor:** `.agents/factory-monitor/ledger.jsonl` (or the monitor's `ledgerFile`).
+- **Monitor:** `.agents/factory-monitor/ledger.jsonl` (or the monitor's `ledgerFile`), and beside it `monitor-<name>/` with its proposals, which git ignores.
 
 **In your home folder:**
 - The workflows in `~/.t3/workflows`.

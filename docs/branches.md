@@ -13,14 +13,13 @@
 
 | Check | Applies to | Result |
 |---|---|---|
-| Another goal active in the project, or the same `goalId` already active | every start | Refused: "another goal is active in this project" |
+| Another goal active in the project, or the same `goalId` already active | every start | Refused: "another goal is active in this project". Recurring and webhook starts are skipped before they begin. A monitor that queues goals holds its audit, and later covers the time it waited. |
 | Uncommitted changes to tracked files, a leftover `factory/*` branch, or a Factory worktree | every start | Refused, with the reason |
 | An existing goal branch that doesn't come from the base branch | every start | Refused |
 | Project runtime mode above the approved mode | every agent launch, and the monitor audit | Launch refused |
 | `verification.crossFamily: require` with the verifier on the authors' provider | every start | Refused |
 | Working window closed | recurring, webhook, intake | Skipped |
 | Standing approval missing, changed, too old, or the base changed outside its scope | recurring, webhook | Skipped; a stale approval is deleted |
-| File scope overlaps an active goal in the same project | recurring, webhook, monitor | Skipped (the one-goal rule usually refuses first) |
 | Uncommitted changes to tracked files, a `factory/*` branch, or a Factory worktree in the project folder | recurring, webhook, intake | Skipped before anything is claimed or started, so an issue is never left claimed |
 | You worked in the project within `limits.ownerIdleMinutes` | recurring, webhook, intake | Skipped |
 | A provider below its usage reserve (`limits.quotaReservePercent`): authors, verifiers and the closing reviewer | recurring, webhook, intake | Skipped |

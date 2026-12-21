@@ -37,10 +37,11 @@ fixes what it finds anywhere in the Factory repository, and commits on
 and the Factory's <code>improvement.testCommand</code> passes is it
 merged into the Factory's default branch and reinstalled.</li>
 <li><strong>When it fails.</strong> You're asked at
-<code>gate-improve-&lt;n&gt;</code>. If the reviewer's thread died, the
-Factory moves to the next reviewer in the fallback chain by itself. You
-can also choose <strong>Retry with another reviewer</strong>, or
-<strong>Skip</strong>.</li>
+<code>gate-improve-&lt;n&gt;</code>. The question gives the reason,
+including T3 Code's own error when the reviewer's thread died (a usage
+limit, for example). In that case the Factory moves to the next reviewer
+in the fallback chain by itself. You can also choose <strong>Retry with
+another reviewer</strong>, or <strong>Skip</strong>.</li>
 </ul>
 <p>The Factory repository must be a T3 Code project. A cancelled run has
 no review.</p>
@@ -73,7 +74,9 @@ never merged or pushed.</li>
 merge commit on your base branch.</li>
 <li><strong>Monitor:</strong>
 <code>.agents/factory-monitor/ledger.jsonl</code> (or the monitor's
-<code>ledgerFile</code>).</li>
+<code>ledgerFile</code>), and beside it
+<code>monitor-&lt;name&gt;/</code> with its proposals, which git
+ignores.</li>
 </ul>
 <p><strong>In your home folder:</strong></p>
 <ul>

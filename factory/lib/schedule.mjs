@@ -24,14 +24,15 @@ export function inWorkingWindow(settings, now) {
   return s <= e ? cur >= s && cur < e : cur >= s || cur < e;
 }
 
-/** F-801: overlapping plans are blocked: the new file scope may not intersect an active Factory's scope. */
+/** Do two lists of paths share a file or folder? */
 export function overlaps(scopeA, scopeB) {
   const n = (p) => p.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/?$/, "/");
   return scopeA.some((a) => scopeB.some((b) => n(a).startsWith(n(b)) || n(b).startsWith(n(a))));
 }
-export function blockOverlap(newScope, activeFactories) {
-  const hit = activeFactories.find((f) => overlaps(newScope, f.fileScope));
-  return hit ? { blocked: true, by: hit.goalId, reason: `file scope overlaps active Factory ${hit.goalId}` } : { blocked: false };
+/** F-801: one goal at a time per project, so an automatic start is skipped while any goal is active there. Returns the reason, else "". */
+export function activeGoalReason(activeFactories, projectPath) {
+  const hit = activeFactories.find((f) => f.projectPath === projectPath);
+  return hit ? `another goal is active in this project (${hit.goalId})` : "";
 }
 
 /**

@@ -21,10 +21,12 @@ try {
   const run = (h.cli("workflow", "start", "factory", "--input", payload, "--key", "r1").stdout.match(/^[0-9a-f]{32}/m) || [])[0];
   await sleep(3000);
   note("plan gate waits", /gate-plan/.test(h.cli("workflow", "list").stdout), "");
-  h.cli("workflow", "signal", '{"choice":"Approve"}', "--run", run, "--wait", "gate-plan"); await sleep(70000);
+  h.cli("workflow", "signal", '{"choice":"Approve"}', "--run", run, "--wait", "gate-plan");
+  const accept = () => h.cli("workflow", "questions", "--kind", "factory.accept").stdout;
+  for (const end = Date.now() + 240000; Date.now() < end && !/merged/.test(accept());) await sleep(2000);
   const th = JSON.parse(h.cliIn(proj, "thread", "list", "--project", ".", "--json").stdout).map((t) => t.title);
   note("F-208.S4 a correction round ran: author threads for attempt 1 and attempt 2", th.some((t) => /\[factory:r1:pkg-1:1\]/.test(t)) && th.some((t) => /\[factory:r1:pkg-1:2\]/.test(t)), JSON.stringify(th));
-  const q = h.cli("workflow", "questions", "--kind", "factory.accept").stdout;
+  const q = accept();
   note("F-208.S5 diminishing-returns stop reaches the accept gate with nothing merged", /merged 0\/1/.test(q) && /diminishing returns/.test(q), q);
 } finally { h.stop(); }
 console.log(JSON.stringify(out, null, 2));
