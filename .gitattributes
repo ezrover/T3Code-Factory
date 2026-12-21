@@ -1,3 +1,4 @@
 factory/tests/*.sh text eol=lf
+docs/_src/design/*.sh text eol=lf
 plan/STATUS.md text eol=lf
 .githooks/* text eol=lf

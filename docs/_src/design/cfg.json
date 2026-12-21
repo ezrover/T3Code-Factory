@@ -1,0 +1,48 @@
+{
+ "light": {
+  "theme": "base",
+  "look": "classic",
+  "themeVariables": {
+   "primaryColor": "#e3edf5",
+   "primaryBorderColor": "#1b4a6e",
+   "primaryTextColor": "#14273a",
+   "secondaryColor": "#e5f3ec",
+   "secondaryBorderColor": "#1f6b52",
+   "secondaryTextColor": "#14273a",
+   "tertiaryColor": "#fbf1de",
+   "tertiaryBorderColor": "#8a5a12",
+   "tertiaryTextColor": "#14273a",
+   "lineColor": "#506575",
+   "fontSize": "15px",
+   "fontFamily": "'IBM Plex Sans','Segoe UI',system-ui,sans-serif",
+   "clusterBkg": "#f5f8fa",
+   "clusterBorder": "#c5d2dc",
+   "noteBkgColor": "#fbf1de",
+   "noteTextColor": "#14273a",
+   "noteBorderColor": "#8a5a12"
+  }
+ },
+ "dark": {
+  "theme": "base",
+  "look": "classic",
+  "themeVariables": {
+   "primaryColor": "#1a2c3c",
+   "primaryBorderColor": "#7fb2da",
+   "primaryTextColor": "#dbe5ee",
+   "secondaryColor": "#16302a",
+   "secondaryBorderColor": "#6cc4a0",
+   "secondaryTextColor": "#dbe5ee",
+   "tertiaryColor": "#33291a",
+   "tertiaryBorderColor": "#e2b25e",
+   "tertiaryTextColor": "#dbe5ee",
+   "lineColor": "#93a6b6",
+   "fontSize": "15px",
+   "fontFamily": "'IBM Plex Sans','Segoe UI',system-ui,sans-serif",
+   "clusterBkg": "#151f2a",
+   "clusterBorder": "#2c3b49",
+   "noteBkgColor": "#33291a",
+   "noteTextColor": "#dbe5ee",
+   "noteBorderColor": "#e2b25e"
+  }
+ }
+}

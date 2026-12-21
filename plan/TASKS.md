@@ -171,10 +171,10 @@ Blocked by: none
 Found 2026-12-09. `readyIssues` reads the oldest 50 open issues with the ready label in one GraphQL call. If all 50 are refused (labelled by a stranger, edited after the label), a valid 51st waits until one of them is relabelled or closed. Page the query only if a repository ever gets there.
 
 ## 29-design-document-build-script-missing
-Status: needs-triage
+Status: done 2026-12-21: the script came from the Windows checkout and is tracked in `docs/_src/design/`; the three statements are corrected and the HTML and PDF rebuilt
 Type: task
-Blocked by: the owner's copy of the script
-Found 2026-12-21. `AGENTS.md` says to rebuild `factory.html` and `factory.pdf` with `.agents/build/build.sh`, but `.agents/` is git-ignored, so a clone has no such script. Three statements in `factory.md` (Concurrency, Project monitor, the traceability row for F-801) still describe the file-scope check removed by ticket 23 and the sub-hourly interval refused by ticket 25; they wait for the script so the three files stay in step. Track the script outside `.agents/`, then update them.
+Blocked by: none
+Found 2026-12-21. `AGENTS.md` says to rebuild `factory.html` and `factory.pdf` with `.agents/build/build.sh`, but `.agents/` is git-ignored, so a clone has no such script. Three statements in `factory.md` (Concurrency, Project monitor, the traceability row for F-801) still describe the file-scope check removed by ticket 23 and the sub-hourly interval refused by ticket 25; they wait for the script so the three files stay in step.
 
 ## 30-commonjs-package-json-above-the-workflows
 Status: done 2026-12-21: `install` warns and names the file

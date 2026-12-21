@@ -1,6 +1,6 @@
 # Factory
 
-Stock T3 Code workflows that run a gated, multi-agent build. Code and user docs: `factory/` and `factory/README.md`. Design: `factory.md`, the only source of `factory.html` and `factory.pdf` (rebuild with `bash .agents/build/build.sh`). Requirements, decisions and evidence: `plan/`.
+Stock T3 Code workflows that run a gated, multi-agent build. Code and user docs: `factory/` and `factory/README.md`. Design: `factory.md`, the only source of `factory.html` and `factory.pdf` (rebuild with `bash docs/_src/design/build.sh`, whose header lists what it needs). Requirements, decisions and evidence: `plan/`.
 
 ## Rules
 
