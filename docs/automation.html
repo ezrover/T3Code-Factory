@@ -58,7 +58,9 @@ deleted, and you approve again.</p></li>
 <p><code>factory-intake</code> runs every 15 minutes. For each enabled
 entry, it takes the oldest open issue labelled
 <code>factory:ready</code> and turns it into a goal that waits at the
-plan question.</p>
+plan question. It reads the 50 oldest. If none of them can be taken and
+newer ones are waiting, the skipped run tells you to relabel or close
+some.</p>
 <ol type="1">
 <li><p>Install the <a href="https://cli.github.com/">GitHub CLI</a> and
 sign it in (<code>gh auth login</code>) as one of the entry's

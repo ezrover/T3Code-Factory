@@ -127,7 +127,7 @@ test("F-409: work that appears in the checkout while the integration check runs 
   assert.equal(g("symbolic-ref", "--short", "HEAD"), "main", "an undisturbed check returns the checkout");
   const edited = await integrationTestAtCommit({ repo: d, sha: tip, command: process.execPath, args: ["edit.js"] });
   assert.equal(edited.ok, false);
-  assert.match(edited.reason, /checkout changed while the integration check ran[\s\S]*a\.txt[\s\S]*git checkout main/);
+  assert.match(edited.reason, /checkout changed while the integration check ran[\s\S]*a\.txt[\s\S]*integrationCommand rewrote them[\s\S]*--check[\s\S]*git checkout main/);
   assert.equal(readFileSync(join(d, "a.txt"), "utf8"), "my unsaved work\n", "the edit is still there");
   g("checkout", "-q", "--", "a.txt"); g("checkout", "-q", "main");
   const committed = await integrationTestAtCommit({ repo: d, sha: tip, command: process.execPath, args: ["commit.js"] });

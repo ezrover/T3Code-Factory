@@ -17,7 +17,7 @@ A **template** is a stored goal file plus a `fileScope` (the paths it may change
 
 ### GitHub issue intake
 
-`factory-intake` runs every 15 minutes. For each enabled entry, it takes the oldest open issue labelled `factory:ready` and turns it into a goal that waits at the plan question.
+`factory-intake` runs every 15 minutes. For each enabled entry, it takes the oldest open issue labelled `factory:ready` and turns it into a goal that waits at the plan question. It reads the 50 oldest. If none of them can be taken and newer ones are waiting, the skipped run tells you to relabel or close some.
 
 1. Install the [GitHub CLI](https://cli.github.com/) and sign it in (`gh auth login`) as one of the entry's `instructors` or `claimants`. A computer signed in as anyone else never claims.
 2. Create the labels `factory:ready` and `factory:claimed` in the repository.

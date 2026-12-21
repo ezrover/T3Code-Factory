@@ -1,0 +1,2 @@
+# Synthetic token in a redaction test, already in history; the test no longer contains it.
+1a0e60a3c62b3de86f93849d3ebed5a377146ce0d83e7688184fbc7718a2941e:factory/tests/unit/agents.test.mjs:generic-api-key:137

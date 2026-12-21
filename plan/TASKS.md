@@ -159,13 +159,13 @@ Blocked by: none
 Found 2026-12-09 in the docs audit. `lib/monitor.mjs` accepts `intervalMinutes` below 60, but `factory-monitor.ts` ticks on `every("1 hour")`, so a shorter interval silently runs hourly. Refuse values under 60 or document the floor in the `add` output (INSTALL.md now states it).
 
 ## 27-integration-command-that-edits-tracked-files
-Status: needs-triage
+Status: done 2026-12-21, owner decision: keep failing and explain. The reason names the files and suggests a check-only command
 Type: task
 Blocked by: none
 Found 2026-12-09. Since the integration check stopped resetting a checkout that changed under it (F-409.S3), an `integrationCommand` that itself rewrites tracked files (a formatter, a generated file) fails every check, because its edits cannot be told from the owner's. The README says the command must not do that. Decide whether to snapshot and compare what the command changed instead.
 
 ## 28-intake-more-than-50-ready-issues
-Status: needs-triage
+Status: done 2026-12-21, owner decision: no paging. When all 50 are refused and more wait, the skip note says to relabel or close some
 Type: task
 Blocked by: none
 Found 2026-12-09. `readyIssues` reads the oldest 50 open issues with the ready label in one GraphQL call. If all 50 are refused (labelled by a stranger, edited after the label), a valid 51st waits until one of them is relabelled or closed. Page the query only if a repository ever gets there.

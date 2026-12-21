@@ -134,7 +134,7 @@ test("F-204 a failed thread is refused with its model, T3 Code's error and its s
   const dead = { threadId: "t1", title: `x [${requestId("g1", "pkg-1", 1)}]`, status: "failed", providerInstanceId: "codex", model: "m1", snoozedUntil: "2026-12-10T05:00:00.000Z" };
   const cli = (show) => async (args) => (args[1] === "list" ? JSON.stringify([dead]) : show(args));
   const launch = (runCli) => launchPackage({ runCli, ...base, wait: true });
-  await assert.rejects(launch(cli((args) => { assert.ok(args.includes("--json")); return JSON.stringify({ thread: {}, error: "You've hit your usage limit. token=abcdef123456" }); })), (e) =>
-    /^thread t1 ended as failed; its work is not taken \(codex\/m1; You've hit your usage limit\. .*snoozed until 2026-12-10T05:00:00\.000Z\)$/.test(e.message) && !e.message.includes("abcdef123456"));
+  await assert.rejects(launch(cli((args) => { assert.ok(args.includes("--json")); return JSON.stringify({ thread: {}, error: "You've hit your usage limit. token=" + "x".repeat(12) }); })), (e) =>
+    /^thread t1 ended as failed; its work is not taken \(codex\/m1; You've hit your usage limit\. .*snoozed until 2026-12-10T05:00:00\.000Z\)$/.test(e.message) && !e.message.includes("xxxx"));
   await assert.rejects(launch(cli(() => { throw new Error("server gone"); })), /^Error: thread t1 ended as failed; its work is not taken/);
 });

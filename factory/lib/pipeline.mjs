@@ -114,7 +114,7 @@ export async function integrationTestAtCommit({ repo, sha, base = "", command, a
   try {
     const head = git("rev-parse", "HEAD"), changed = git("status", "--porcelain", "--untracked-files=no");
     if (own && (head !== own || changed)) {
-      return { ok: false, sha, base: baseTip, reason: `the checkout changed while the integration check ran (${head !== own ? `a commit ${head.slice(0, 8)} was made on its detached HEAD` : `tracked files were changed, by the command or by someone working in it:\n${changed.slice(0, 300)}`}); nothing was reset, and the checkout is left detached so no work is lost. Save that work, then run "git checkout ${start}"` };
+      return { ok: false, sha, base: baseTip, reason: `the checkout changed while the integration check ran (${head !== own ? `a commit ${head.slice(0, 8)} was made on its detached HEAD` : `tracked files were changed, by the command or by someone working in it:\n${changed.slice(0, 300)}\nIf integrationCommand rewrote them, use a form that only checks, such as a formatter's --check option`}); nothing was reset, and the checkout is left detached so no work is lost. Save that work, then run "git checkout ${start}"` };
     }
     if (own) git("checkout", "--quiet", start);
   } catch (e) { return { ok: false, sha, base: baseTip, reason: `the checkout could not be returned to ${start}: ${String(e.stderr || e.message).trim().slice(0, 300)}` }; }

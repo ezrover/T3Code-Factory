@@ -179,3 +179,12 @@ test("F-811: one GitHub call reads every ready issue, and a label lost beyond th
     events: [labeled("owner-a"), ...Array.from({ length: 100 }, () => ({ event: "labeled", label: { name: "other" }, actor: { login: "x" }, created_at: "2026-12-02T00:00:00Z" }))] };
   assert.match((await pickIssue({ cfg, gh: fakeGh([noisy]).gh, nowMs: 1 })).note, /#9 \(factory:ready applied by nobody/);
 });
+
+test("F-811 when the 50 oldest ready issues are all refused and more wait, the note says to relabel or close some (ticket 28)", async () => {
+  const answer = (hasNextPage) => async (args) => {
+    assert.match(args.join(" "), /pageInfo\{hasNextPage\}/);
+    return JSON.stringify({ data: { repository: { issues: { pageInfo: { hasNextPage }, nodes: [{ number: 1, title: "t", body: "b", url: "u", timelineItems: { nodes: [] } }] } } } });
+  };
+  assert.match((await pickIssue({ cfg, gh: answer(true), nowMs: 1 })).note, /newer ones wait behind them; relabel or close some.*#1 /);
+  assert.doesNotMatch((await pickIssue({ cfg, gh: answer(false), nowMs: 1 })).note, /newer ones/);
+});

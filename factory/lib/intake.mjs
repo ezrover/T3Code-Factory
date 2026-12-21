@@ -96,23 +96,23 @@ export function claimWinner(comments, { since = "", trusted = null } = {}) {
 /** Every item of a paged GitHub REST list. */
 const allPages = async (gh, path) => JSON.parse((await gh(["api", "--paginate", "--slurp", path])) || "[]").flat();
 
-const READY_QUERY = "query($o:String!,$n:String!,$l:String!){repository(owner:$o,name:$n){issues(first:50,states:OPEN,labels:[$l],orderBy:{field:CREATED_AT,direction:ASC}){nodes{number title body url lastEditedAt timelineItems(last:100,itemTypes:[LABELED_EVENT,UNLABELED_EVENT,RENAMED_TITLE_EVENT]){nodes{__typename ... on LabeledEvent{createdAt actor{login} label{name}} ... on UnlabeledEvent{createdAt label{name}} ... on RenamedTitleEvent{createdAt}}}}}}}";
+const READY_QUERY = "query($o:String!,$n:String!,$l:String!){repository(owner:$o,name:$n){issues(first:50,states:OPEN,labels:[$l],orderBy:{field:CREATED_AT,direction:ASC}){pageInfo{hasNextPage} nodes{number title body url lastEditedAt timelineItems(last:100,itemTypes:[LABELED_EVENT,UNLABELED_EVENT,RENAMED_TITLE_EVENT]){nodes{__typename ... on LabeledEvent{createdAt actor{login} label{name}} ... on UnlabeledEvent{createdAt label{name}} ... on RenamedTitleEvent{createdAt}}}}}}}";
 const EVENT = { LabeledEvent: "labeled", UnlabeledEvent: "unlabeled", RenamedTitleEvent: "renamed" };
 
 /**
- * The open issues carrying `label`, oldest first, each with when its text was last edited and its label and rename
+ * The 50 oldest open issues carrying `label` (`more`: others wait behind them), oldest first, each with when its text was last edited and its label and rename
  * history (oldest first, the latest 100 such events), in one GraphQL call for the repository. An unreadable answer, or
  * one carrying errors, throws: a partial answer may be missing the very edit that should refuse an issue.
  */
 export async function readyIssues(gh, repo, label) {
   const [owner, name] = repo.split("/");
   const out = JSON.parse((await gh(["api", "graphql", "-f", `query=${READY_QUERY}`, "-f", `o=${owner}`, "-f", `n=${name}`, "-f", `l=${label}`])) || "{}");
-  const nodes = out?.data?.repository?.issues?.nodes;
+  const { nodes, pageInfo } = out?.data?.repository?.issues ?? {};
   if (!Array.isArray(nodes) || out?.errors?.length) throw new Error(`GitHub did not list the issues of ${repo}${out?.errors?.length ? `: ${out.errors[0].message}` : ""}`);
-  return nodes.filter(isObj).map((n) => ({
+  return { more: pageInfo?.hasNextPage === true, issues: nodes.filter(isObj).map((n) => ({
     number: n.number, title: n.title, body: n.body, url: n.url, lastEditedAt: String(n.lastEditedAt ?? ""),
     events: (n.timelineItems?.nodes ?? []).filter(isObj).map((ev) => ({ event: EVENT[ev.__typename] ?? "", label: ev.label, actor: ev.actor, created_at: ev.createdAt })),
-  }));
+  })) };
 }
 
 /**
@@ -120,7 +120,7 @@ export async function readyIssues(gh, repo, label) {
  * changed since. Read-only. Returns { payload, issue, labelAt } or { payload: null, note }.
  */
 export async function pickIssue({ cfg, gh, nowMs }) {
-  const issues = await readyIssues(gh, cfg.repo, cfg.label);
+  const { issues, more } = await readyIssues(gh, cfg.repo, cfg.label);
   const skipped = [];
   for (const issue of [...issues].sort((a, b) => a.number - b.number)) {
     const { who, at, index } = labelledBy(issue.events, cfg.label);
@@ -133,7 +133,7 @@ export async function pickIssue({ cfg, gh, nowMs }) {
     if (renamed || (issue.lastEditedAt && !(Date.parse(issue.lastEditedAt) <= Date.parse(at)))) { skipped.push(`#${issue.number} (changed after ${who} labelled it; label it again to approve the new text)`); continue; }
     return { payload: issueGoalPayload({ cfg, issue, nowMs }), issue: issue.number, labelAt: at };
   }
-  return { payload: null, issue: 0, labelAt: "", note: issues.length ? `no issue to take: ${skipped.join(", ")}` : `no open issue labelled ${cfg.label}` };
+  return { payload: null, issue: 0, labelAt: "", note: issues.length ? `${more ? `the ${issues.length} oldest issues labelled ${cfg.label} cannot be taken and newer ones wait behind them; relabel or close some. ` : ""}no issue to take: ${skipped.join(", ")}` : `no open issue labelled ${cfg.label}` };
 }
 
 /**
@@ -149,7 +149,7 @@ export async function claimIssue({ cfg, gh, issue, goalId, claimant, since = "",
   if (!trusted.includes(viewer)) return { won: false, winner: null, note: `gh is signed in as ${viewer || "nobody"}, who is not an instructor or claimant, so its claim would not count` };
   const checkReady = async () => {
     if (!journal || !since) return;
-    const item = (await readyIssues(gh, cfg.repo, cfg.label)).find(i => i.number === issue);
+    const item = (await readyIssues(gh, cfg.repo, cfg.label)).issues.find(i => i.number === issue);
     const latest = item && labelledBy(item.events, cfg.label);
     if (!latest || latest.at !== since || !cfg.instructors.includes(latest.who) ||
         item.events.slice(latest.index + 1).some(e => e.event === "renamed") ||

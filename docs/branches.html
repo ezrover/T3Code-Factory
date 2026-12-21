@@ -36,7 +36,8 @@ folder. Only one goal can be active in a project, and only one
 a tracked file changes or a commit is made in the project folder while
 the check runs, the check fails and nothing is reset; the message says
 how to return to your branch. So <code>integrationCommand</code> must
-not rewrite tracked files itself.</li>
+not rewrite tracked files itself: use a form that only checks, such as a
+formatter's <code>--check</code> option.</li>
 <li><strong>Your work is safe.</strong> Resolve any extra local branch
 or linked checkout before starting a goal. A goal won't start, switch
 branches or run its integration check while tracked files have
