@@ -34,7 +34,7 @@ Strict JSON (no comments or trailing commas) in the project root, read from the 
 | `evidence.maxFileMB`, `.maxGoalMB` | `25`, `250` | Above 0. Evidence over the cap stays outside the records, in `.git/factory-evidence/`, linked by hash. |
 | `harness.agentsRepoPath` | `""` | Absolute path to your own rules repository. Empty uses the Factory's bundled rules and skills. The folder must exist on the computer that runs the goal. |
 | `improvement.enabled` | `true` | Run a [self-improvement](self-improvement.html#self-improvement) review of the Factory after each run that used agents. |
-| `improvement.reviewers.<authors' provider>` | `claudeAgent` → Codex `gpt-6.2-sol`, `codex` → Claude `claude-sonnet-5-5`, `antigravity` → Codex `gpt-6.2-sol`, each at medium effort | `{"provider", "model", "options"}`. Who reviews a run, by the authors' provider. Your entries are added to the defaults. A provider with no entry reviews itself. Check that these models exist in your T3 Code. |
+| `improvement.reviewers.<authors' provider>` | `claudeAgent` → Codex `gpt-6.3-astra`, `codex` → Claude `claude-sonnet-5-6`, `antigravity` → Codex `gpt-6.3-astra`, each at medium effort | `{"provider", "model", "options"}`. Who reviews a run, by the authors' provider. Your entries are added to the defaults. A provider with no entry reviews itself. Check that these models exist in your T3 Code. |
 | `improvement.testCommand` | `["node", "factory/tests/gate.mjs"]` | The command a Factory fix must pass before it's merged. It's read from the **Factory repository's** `.factory.json`, not your project's. |
 
 The recurring trigger's time (02:00) and the monitor's hourly tick are fixed in the workflow files, because T3 Code reads triggers before any project is known.

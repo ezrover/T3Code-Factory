@@ -6,7 +6,7 @@ The Factory runs no model of its own. Its agents are ordinary T3 Code threads th
 |---|---|---|
 | Authors and planners | The provider, model, effort and access of the thread you start from | One choice, made where you already make it. |
 | Verifiers | A fresh thread on the same provider and model | It works with a single provider. The verifier can share the author's blind spots, so verdicts are labelled self-review. |
-| Closing reviewer | Another provider: Codex `gpt-6.2-sol` for Claude and Antigravity runs, Claude `claude-sonnet-5-5` for Codex runs, medium effort | A second model family looks for what the first one misses. |
+| Closing reviewer | Another provider: Codex `gpt-6.3-astra` for Claude and Antigravity runs, Claude `claude-sonnet-5-6` for Codex runs, medium effort | A second model family looks for what the first one misses. |
 
 The model names are defaults in the settings. Check that they exist in your T3 Code.
 

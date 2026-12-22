@@ -10,9 +10,9 @@ export const DEFAULTS = Object.freeze({
     testCommand: ["node", "factory/tests/gate.mjs"],
     // Keyed by the authors' provider. A provider not listed here reviews itself.
     reviewers: {
-      claudeAgent: { provider: "codex", model: "gpt-6.2-sol", options: ["reasoningEffort=medium"] },
-      codex: { provider: "claudeAgent", model: "claude-sonnet-5-5", options: ["effort=medium"] },
-      antigravity: { provider: "codex", model: "gpt-6.2-sol", options: ["reasoningEffort=medium"] },
+      claudeAgent: { provider: "codex", model: "gpt-6.3-astra", options: ["reasoningEffort=medium"] },
+      codex: { provider: "claudeAgent", model: "claude-sonnet-5-6", options: ["effort=medium"] },
+      antigravity: { provider: "codex", model: "gpt-6.3-astra", options: ["reasoningEffort=medium"] },
     },
   },
   // quotaReservePercent and ownerIdleMinutes hold back recurring, webhook and intake starts (0 turns each off).

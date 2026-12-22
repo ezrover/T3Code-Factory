@@ -71,10 +71,10 @@ test("F-902 a run with nothing to fix changes nothing", async () => {
 });
 
 test("F-903 .factory.json chooses model and effort; what it leaves empty comes from the starting thread", () => {
-  const started = { provider: "claudeAgent", model: "claude-sonnet-5-5", modelOptions: ["effort=low"] };
+  const started = { provider: "claudeAgent", model: "claude-sonnet-5-6", modelOptions: ["effort=low"] };
   assert.deepEqual(agentChoice(parseSettings("{}").agents, started), started);
-  const s = parseSettings('{"agents":{"model":"claude-opus-5-5","options":["effort=high"]},"improvement":{"reviewers":{"claudeAgent":{"provider":"codex","model":"x","options":["reasoningEffort=low"]}}}}');
-  assert.deepEqual(agentChoice(s.agents, started), { provider: "claudeAgent", model: "claude-opus-5-5", modelOptions: ["effort=high"] });
+  const s = parseSettings('{"agents":{"model":"claude-opus-5-6","options":["effort=high"]},"improvement":{"reviewers":{"claudeAgent":{"provider":"codex","model":"x","options":["reasoningEffort=low"]}}}}');
+  assert.deepEqual(agentChoice(s.agents, started), { provider: "claudeAgent", model: "claude-opus-5-6", modelOptions: ["effort=high"] });
   assert.deepEqual(reviewerFor(s.improvement.reviewers, started), { provider: "codex", model: "x", modelOptions: ["reasoningEffort=low"] });
   assert.throws(() => parseSettings('{"agents":{"options":"high"}}'), /agents.options/);
 });

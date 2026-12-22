@@ -8,7 +8,7 @@ A **template** is a stored goal file plus a `fileScope` (the paths it may change
 
 1. Store the template (the value is the goal file as a JSON string; `goalId` is generated for each start):
    ```sh
-   t3 workflow store set factory/templates/nightly-docs '"{\"projectPath\":\"/path/to/my-project\",\"projectId\":\"ID\",\"goal\":\"Keep docs current\",\"criteria\":[\"Docs match the code\"],\"baseBranch\":\"main\",\"provider\":\"codex\",\"model\":\"gpt-6.2-sol\",\"fileScope\":[\"docs/\"]}"'
+   t3 workflow store set factory/templates/nightly-docs '"{\"projectPath\":\"/path/to/my-project\",\"projectId\":\"ID\",\"goal\":\"Keep docs current\",\"criteria\":[\"Docs match the code\"],\"baseBranch\":\"main\",\"provider\":\"codex\",\"model\":\"gpt-6.3-astra\",\"fileScope\":[\"docs/\"]}"'
    ```
 2. Approve it: `node factory/approve.mjs nightly-docs`. This records the template's hash, the time and the base commit. The approval ends when the template changes, after `limits.approvalDays`, or when the base branch changes outside the template's `fileScope`. A stale approval is deleted, and you approve again.
 3. Choose how it starts:
@@ -23,7 +23,7 @@ A **template** is a stored goal file plus a `fileScope` (the paths it may change
 2. Create the labels `factory:ready` and `factory:claimed` in the repository.
 3. Store the entries (a JSON array):
    ```sh
-   t3 workflow store set factory/intake '[{"name":"site","repo":"owner/repo","projectPath":"/path/to/my-project","projectId":"ID","provider":"claudeAgent","model":"claude-sonnet-5-5","instructors":["your-github-login"]}]'
+   t3 workflow store set factory/intake '[{"name":"site","repo":"owner/repo","projectPath":"/path/to/my-project","projectId":"ID","provider":"claudeAgent","model":"claude-sonnet-5-6","instructors":["your-github-login"]}]'
    ```
 
 | Field | Required | Meaning |

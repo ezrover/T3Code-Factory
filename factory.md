@@ -565,9 +565,9 @@ These are the record shapes. As built they are JSON files `{type, record, ...}` 
     "enabled": true,
     "testCommand": ["node", "factory/tests/gate.mjs"],
     "reviewers": {
-      "claudeAgent": { "provider": "codex", "model": "gpt-6.2-sol", "options": ["reasoningEffort=medium"] },
-      "codex": { "provider": "claudeAgent", "model": "claude-sonnet-5-5", "options": ["effort=medium"] },
-      "antigravity": { "provider": "codex", "model": "gpt-6.2-sol", "options": ["reasoningEffort=medium"] }
+      "claudeAgent": { "provider": "codex", "model": "gpt-6.3-astra", "options": ["reasoningEffort=medium"] },
+      "codex": { "provider": "claudeAgent", "model": "claude-sonnet-5-6", "options": ["effort=medium"] },
+      "antigravity": { "provider": "codex", "model": "gpt-6.3-astra", "options": ["reasoningEffort=medium"] }
     }
   },
   "limits": {

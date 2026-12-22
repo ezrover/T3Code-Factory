@@ -36,7 +36,7 @@ own.</p>
 <ol type="1">
 <li><p>Store the template (the value is the goal file as a JSON string;
 <code>goalId</code> is generated for each start):</p>
-<pre class="sh"><code>t3 workflow store set factory/templates/nightly-docs &#39;&quot;{\&quot;projectPath\&quot;:\&quot;/path/to/my-project\&quot;,\&quot;projectId\&quot;:\&quot;ID\&quot;,\&quot;goal\&quot;:\&quot;Keep docs current\&quot;,\&quot;criteria\&quot;:[\&quot;Docs match the code\&quot;],\&quot;baseBranch\&quot;:\&quot;main\&quot;,\&quot;provider\&quot;:\&quot;codex\&quot;,\&quot;model\&quot;:\&quot;gpt-6.2-sol\&quot;,\&quot;fileScope\&quot;:[\&quot;docs/\&quot;]}&quot;&#39;</code></pre></li>
+<pre class="sh"><code>t3 workflow store set factory/templates/nightly-docs &#39;&quot;{\&quot;projectPath\&quot;:\&quot;/path/to/my-project\&quot;,\&quot;projectId\&quot;:\&quot;ID\&quot;,\&quot;goal\&quot;:\&quot;Keep docs current\&quot;,\&quot;criteria\&quot;:[\&quot;Docs match the code\&quot;],\&quot;baseBranch\&quot;:\&quot;main\&quot;,\&quot;provider\&quot;:\&quot;codex\&quot;,\&quot;model\&quot;:\&quot;gpt-6.3-astra\&quot;,\&quot;fileScope\&quot;:[\&quot;docs/\&quot;]}&quot;&#39;</code></pre></li>
 <li><p>Approve it: <code>node factory/approve.mjs nightly-docs</code>.
 This records the template's hash, the time and the base commit. The
 approval ends when the template changes, after
@@ -69,7 +69,7 @@ as anyone else never claims.</p></li>
 <li><p>Create the labels <code>factory:ready</code> and
 <code>factory:claimed</code> in the repository.</p></li>
 <li><p>Store the entries (a JSON array):</p>
-<pre class="sh"><code>t3 workflow store set factory/intake &#39;[{&quot;name&quot;:&quot;site&quot;,&quot;repo&quot;:&quot;owner/repo&quot;,&quot;projectPath&quot;:&quot;/path/to/my-project&quot;,&quot;projectId&quot;:&quot;ID&quot;,&quot;provider&quot;:&quot;claudeAgent&quot;,&quot;model&quot;:&quot;claude-sonnet-5-5&quot;,&quot;instructors&quot;:[&quot;your-github-login&quot;]}]&#39;</code></pre></li>
+<pre class="sh"><code>t3 workflow store set factory/intake &#39;[{&quot;name&quot;:&quot;site&quot;,&quot;repo&quot;:&quot;owner/repo&quot;,&quot;projectPath&quot;:&quot;/path/to/my-project&quot;,&quot;projectId&quot;:&quot;ID&quot;,&quot;provider&quot;:&quot;claudeAgent&quot;,&quot;model&quot;:&quot;claude-sonnet-5-6&quot;,&quot;instructors&quot;:[&quot;your-github-login&quot;]}]&#39;</code></pre></li>
 </ol>
 <div class="scroll"><table>
 <colgroup>

@@ -252,7 +252,7 @@ Run `pilot3` was cancelled: its agents ran at the default high effort while the 
 
 Final source: 87 unit tests and all eight real-server suites pass. The leftover `factory/tests/dbg.mjs` is removed.
 
-F-208.S2 shown on the desktop app (run `pilot4`): the author and both verifiers ran `claude-sonnet-5-5`, effort low, Full access, the same as the starting thread. One package merged and AC-1 passed. This supersedes the "not been shown" note above.
+F-208.S2 shown on the desktop app (run `pilot4`): the author and both verifiers ran `claude-sonnet-5-6`, effort low, Full access, the same as the starting thread. One package merged and AC-1 passed. This supersedes the "not been shown" note above.
 
 ### Merge into main, 2026-12-07
 
@@ -262,7 +262,7 @@ Accepting a complete result now merges the goal branch into the base branch (F-7
 
 Found by searching for library functions no workflow or command calls: the usage-limit warning (F-805b), the sleep warning (F-806), package worktree cleanup (F-107) and the harness proposal check (F-603, F-605) were tested but unreachable. All are now wired: both warnings are in the plan question, clean package worktrees are removed after the merge into the base branch, and `evaluate-proposal.mjs` judges a proposal. F-803 needs no queue: a recurring or webhook start checks its approval when it starts. 91 unit tests and all eight real-server suites pass.
 
-Q-3: the pilots ran on `claudeAgent/claude-sonnet-5-5`.
+Q-3: the pilots ran on `claudeAgent/claude-sonnet-5-6`.
 
 ### Self-improvement and project settings, 2026-12-07
 
@@ -270,7 +270,7 @@ F-902 (review after each run) and F-903 (`.factory.json`) are built. 95 unit tes
 
 ### Pilot5, 2026-12-07 (F-901, F-902)
 
-Run `pilot5` reached a draft pull request in a disposable private test repository. The review ran on `gpt-6.2-sol` at medium effort, fixed the approval command's hardcoded 30 days, overlapping verifier roles and the test runner's target, and its change was merged into `main`.
+Run `pilot5` reached a draft pull request in a disposable private test repository. The review ran on `gpt-6.3-astra` at medium effort, fixed the approval command's hardcoded 30 days, overlapping verifier roles and the test runner's target, and its change was merged into `main`.
 
 F-904.S2 shown on the desktop app: a test agent launched by the Factory reported to the starting thread and settled itself. 99 unit tests and all eight real-server suites pass.
 

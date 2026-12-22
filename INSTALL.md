@@ -50,7 +50,7 @@ Write a goal file outside your repository, using your own project path, ID, prov
   "baseBranch": "main",
   "packages": [{"id": "pkg-docs-1", "title": "Test instructions", "message": "Document and check the existing test command"}],
   "provider": "codex",
-  "model": "gpt-6.2-sol"
+  "model": "gpt-6.3-astra"
 }
 ```
 
@@ -117,7 +117,7 @@ Strict JSON (no comments or trailing commas) in the project root, read from the 
 | `evidence.maxFileMB`, `.maxGoalMB` | `25`, `250` | Above 0. Evidence over the cap stays outside the records, in `.git/factory-evidence/`, linked by hash. |
 | `harness.agentsRepoPath` | `""` | Absolute path to your own rules repository. Empty uses the Factory's bundled rules and skills. The folder must exist on the computer that runs the goal. |
 | `improvement.enabled` | `true` | Run a [self-improvement](factory/README.md#self-improvement) review of the Factory after each run that used agents. |
-| `improvement.reviewers.<authors' provider>` | `claudeAgent` → Codex `gpt-6.2-sol`, `codex` → Claude `claude-sonnet-5-5`, `antigravity` → Codex `gpt-6.2-sol`, each at medium effort | `{"provider", "model", "options"}`. Who reviews a run, by the authors' provider. Your entries are added to the defaults. A provider with no entry reviews itself. Check that these models exist in your T3 Code. |
+| `improvement.reviewers.<authors' provider>` | `claudeAgent` → Codex `gpt-6.3-astra`, `codex` → Claude `claude-sonnet-5-6`, `antigravity` → Codex `gpt-6.3-astra`, each at medium effort | `{"provider", "model", "options"}`. Who reviews a run, by the authors' provider. Your entries are added to the defaults. A provider with no entry reviews itself. Check that these models exist in your T3 Code. |
 | `improvement.testCommand` | `["node", "factory/tests/gate.mjs"]` | The command a Factory fix must pass before it's merged. It's read from the **Factory repository's** `.factory.json`, not your project's. |
 
 The recurring trigger's time (02:00) and the monitor's hourly tick are fixed in the workflow files, because T3 Code reads triggers before any project is known.
@@ -132,7 +132,7 @@ A **template** is a stored goal file plus a `fileScope` (the paths it may change
 
 1. Store the template (the value is the goal file as a JSON string; `goalId` is generated for each start):
    ```sh
-   t3 workflow store set factory/templates/nightly-docs '"{\"projectPath\":\"/path/to/my-project\",\"projectId\":\"ID\",\"goal\":\"Keep docs current\",\"criteria\":[\"Docs match the code\"],\"baseBranch\":\"main\",\"provider\":\"codex\",\"model\":\"gpt-6.2-sol\",\"fileScope\":[\"docs/\"]}"'
+   t3 workflow store set factory/templates/nightly-docs '"{\"projectPath\":\"/path/to/my-project\",\"projectId\":\"ID\",\"goal\":\"Keep docs current\",\"criteria\":[\"Docs match the code\"],\"baseBranch\":\"main\",\"provider\":\"codex\",\"model\":\"gpt-6.3-astra\",\"fileScope\":[\"docs/\"]}"'
    ```
 2. Approve it: `node factory/approve.mjs nightly-docs`. This records the template's hash, the time and the base commit. The approval ends when the template changes, after `limits.approvalDays`, or when the base branch changes outside the template's `fileScope`. A stale approval is deleted, and you approve again.
 3. Choose how it starts:
@@ -147,7 +147,7 @@ A **template** is a stored goal file plus a `fileScope` (the paths it may change
 2. Create the labels `factory:ready` and `factory:claimed` in the repository.
 3. Store the entries (a JSON array):
    ```sh
-   t3 workflow store set factory/intake '[{"name":"site","repo":"owner/repo","projectPath":"/path/to/my-project","projectId":"ID","provider":"claudeAgent","model":"claude-sonnet-5-5","instructors":["your-github-login"]}]'
+   t3 workflow store set factory/intake '[{"name":"site","repo":"owner/repo","projectPath":"/path/to/my-project","projectId":"ID","provider":"claudeAgent","model":"claude-sonnet-5-6","instructors":["your-github-login"]}]'
    ```
 
 | Field | Required | Meaning |

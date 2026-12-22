@@ -135,7 +135,7 @@ test("ledger round-trip, collector template substitution, prompt, proposals, and
   assert.deepEqual(cmd, ["python3", "collect.py", "--project", "/repo", "--output", "/tmp/inv.json"]);
 
   const m = parseMonitorConfig(baseMonitor);
-  const threads = [{ threadId: "t1", title: "Episode 55", status: "running", providerInstanceId: "claudeAgent", model: "claude-sonnet-5-5", updatedAt: "2026-12-08T17:40:00Z", settled: false, itemCount: 12 }];
+  const threads = [{ threadId: "t1", title: "Episode 55", status: "running", providerInstanceId: "claudeAgent", model: "claude-sonnet-5-6", updatedAt: "2026-12-08T17:40:00Z", settled: false, itemCount: 12 }];
   const prompt = buildMonitorPrompt({ monitor: m, activeThreads: threads, inventoryPath: "/tmp/inv.json", eventsPath: "/tmp/ev.jsonl", ledgerPath: ledger, knownFingerprints: ["fix-one"], windowStart: "2026-12-08T16:30:00Z", windowEnd: "2026-12-08T17:40:00Z", workDir: "/repo/.agents/work" });
   assert.match(prompt, /only in \/repo\/\.agents\/work and/);
   assert.match(prompt, /self-improve/);
