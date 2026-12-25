@@ -1,21 +1,14 @@
-import { t3Home } from "./factory-lib/quota.mjs";
-import { failure, describeFailure } from "./factory-lib/recovery.mjs";
 // GitHub issue intake (F-811). Every 15 minutes, each entry in store key factory/intake may turn one issue that an
 // instructor labelled factory:ready into a Factory goal. The goal waits at gate-plan like any other.
-import { execFile } from "node:child_process";
-import { selfCli } from "./factory-lib/cli.mjs";
-import { inWorkingWindow } from "./factory-lib/schedule.mjs";
+import { execText, selfRunner, t3Home } from "./factory-lib/cli.mjs";
 import { readSettingsFromDefaultBranch } from "./factory-lib/git.mjs";
-import { admitStart } from "./factory-lib/quota.mjs";
 import { claimIssue, parseIntakeList, pickIssue, releaseIssue } from "./factory-lib/intake.mjs";
+import { admitStart } from "./factory-lib/quota.mjs";
+import { failure, describeFailure } from "./factory-lib/recovery.mjs";
+import { inWorkingWindow } from "./factory-lib/schedule.mjs";
+import { startGoal } from "./factory-lib/trigger.mjs";
 
 const { workflow, step, skip, every, Tick, store } = T3;
-
-// Named apart from the handler's `run` parameter: a shadowed helper would turn every gh call into a TypeError.
-const execIn = (file: string, args: string[], cwd: string) => new Promise<string>((resolve, reject) => {
-  execFile(file, args, { cwd, maxBuffer: 16 * 1024 * 1024, timeout: 120000 }, (err: any, stdout, stderr) => (err ? reject(Object.assign(new Error(err.killed ? "timed out" : String(stderr || err.message)), { timedOut: Boolean(err.killed) })) : resolve(String(stdout))));
-});
-const t3In = (cwd: string) => (args: string[]) => { const [file, rest] = selfCli(args) as any; return execIn(file, rest, cwd); };
 
 export default workflow(
   "factory-intake",
@@ -38,16 +31,17 @@ export default workflow(
     const out: string[] = [];
     let started = 0;
     for (const cfg of entries) {
-      const gh = (args: string[]) => execIn("gh", args, cfg.projectPath);
+      const gh = (args: string[]) => execText("gh", args, { cwd: cfg.projectPath, timeout: 120000 });
+      const none = (note: string) => ({ payload: "", issue: 0, labelAt: "", note });
       const pick = yield* step(`pick-${cfg.name}`, { returns: Schema.Struct({ payload: Schema.String, issue: Schema.Number, labelAt: Schema.String, note: Schema.String }) }, Effect.promise(async () => {
         try {
           const settings = readSettingsFromDefaultBranch(cfg.projectPath);
-          if (!inWorkingWindow(settings, new Date(nowMs))) return { payload: "", issue: 0, labelAt: "", note: "outside the working window" };
-          const admitted = await admitStart({ payload: cfg, settings, runCli: t3In(cfg.projectPath), nowMs });
-          if (!admitted.ok) return { payload: "", issue: 0, labelAt: "", note: admitted.reason };
+          if (!inWorkingWindow(settings, new Date(nowMs))) return none("outside the working window");
+          const admitted = await admitStart({ payload: cfg, settings, runCli: selfRunner(cfg.projectPath, 120000), nowMs });
+          if (!admitted.ok) return none(admitted.reason);
           const r = await pickIssue({ cfg, gh, nowMs });
           return { payload: r.payload ? JSON.stringify(r.payload) : "", issue: r.issue, labelAt: r.labelAt ?? "", note: r.note ?? "" };
-        } catch (e) { return { payload: "", issue: 0, labelAt: "", note: `could not read issues: ${String((e as any)?.message ?? e).slice(0, 300)}` }; }
+        } catch (e) { return none(`could not read issues: ${String((e as any)?.message ?? e).slice(0, 300)}`); }
       }));
       if (!pick.payload) { out.push(`${cfg.name}: ${pick.note}`); continue; }
       const payload = JSON.parse(pick.payload);
@@ -60,11 +54,10 @@ export default workflow(
         }
       }));
       if (!claim.won) { out.push(`${cfg.name}: issue #${pick.issue} ${claim.note || `was claimed by another Factory (${claim.winner})`}`); continue; }
-      // `--key` makes the start idempotent, so a replayed step cannot start the goal twice.
       // A start that clearly failed hands the issue back to the ready label, so it is not stranded as claimed. A
       // timeout may still have started the goal, so the claim stays and the note says where to look.
       const startNote = yield* step(`start-${cfg.name}`, { returns: Schema.String }, Effect.promise(async () => {
-        try { await t3In(cfg.projectPath)(["workflow", "start", "factory", "--input", JSON.stringify(payload), "--key", payload.goalId]); return ""; }
+        try { await startGoal(payload); return ""; }
         catch (e: any) {
           if (e?.timedOut) return `starting goal ${payload.goalId} timed out; check Workflows before relabelling issue #${pick.issue}`;
           const why = `goal ${payload.goalId} did not start (${String(e?.message ?? e).slice(0, 200)})`;

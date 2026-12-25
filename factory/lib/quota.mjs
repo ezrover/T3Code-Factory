@@ -1,9 +1,8 @@
-import { listThreads } from "./agents.mjs";
 // Admission before an automatic start (F-809, F-810). Plain Node; T3 Code's files are read, never written.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { ACTIVE } from "./agents.mjs";
+import { ACTIVE, listThreads } from "./agents.mjs";
+import { t3Home } from "./cli.mjs";
 import { agentChoice, chooseVerifier } from "./settings.mjs";
 import { reviewerFor } from "./improve.mjs";
 import { checkoutProblem } from "./git.mjs";
@@ -11,12 +10,16 @@ import { checkoutProblem } from "./git.mjs";
 /** True for any thread started by the Factory or its monitor: their titles carry a request-id token. */
 export const isFactoryOwnedThread = (t) => typeof t?.title === "string" && (t.title.includes("[factory:") || t.title.includes("[factory-monitor:"));
 
+const readingAge = (usage, nowMs) => (nowMs - Date.parse(usage.checkedAt)) / 60000;
+const lastRead = (age) => (Number.isFinite(age) ? `${Math.round(age)} minutes ago` : "at an unknown time");
+const windowsOf = (usage) => (Array.isArray(usage?.windows) ? usage.windows.filter((w) => w && typeof w === "object") : []);
+
 /**
  * The usage reading T3 Code keeps for one provider instance in <T3 home>/caches/*.json (`usageLimits`).
  * Found by the file's `instanceId`, falling back to `<provider>.json`. Missing or unreadable -> null.
  */
-export function readUsage(t3Home, provider) {
-  const dir = join(t3Home, "caches");
+export function readUsage(home, provider) {
+  const dir = join(home, "caches");
   if (!provider || !existsSync(dir)) return null;
   let fallback = null;
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".json"))) {
@@ -36,14 +39,13 @@ export function readUsage(t3Home, provider) {
  */
 export function quotaDecision(usage, { provider, reservePercent, maxAgeMinutes }, nowMs) {
   if (!reservePercent) return { ok: true, known: false, reason: "quota check off" };
-  const windows = Array.isArray(usage?.windows) ? usage.windows.filter((w) => w && typeof w === "object") : [];
+  const windows = windowsOf(usage);
   if (!windows.length) {
     const why = usage?.unavailable?.message ?? "T3 Code has no usage reading";
     return { ok: true, known: false, reason: `usage of ${provider} unknown (${why}); started without a quota check` };
   }
-  const age = (nowMs - Date.parse(usage.checkedAt)) / 60000;
+  const age = readingAge(usage, nowMs);
   const stale = !Number.isFinite(age) || age > maxAgeMinutes;
-  const unknown = { ok: true, known: false, reason: `usage of ${provider} was last read ${Number.isFinite(age) ? `${Math.round(age)} minutes` : "at an unknown time"} ago; started without a quota check` };
   let unreadable = false;
   for (const w of windows) {
     // Only a real number is a reading: Number(null) would be 0% used. One unreadable window does not hide the others.
@@ -59,7 +61,7 @@ export function quotaDecision(usage, { provider, reservePercent, maxAgeMinutes }
       return { ok: false, known: true, reason: `${provider} ${w.label ?? w.id} window has ${left}% left, below its ${Math.ceil(reserve)}% reserve${Number.isFinite(reset) ? ` until it resets at ${new Date(reset).toISOString()}` : ""}${stale ? ` (reading ${Number.isFinite(age) ? `${Math.round(age)} minutes old` : "of unknown age"})` : ""}` };
     }
   }
-  if (stale) return unknown;
+  if (stale) return { ok: true, known: false, reason: `usage of ${provider} was last read ${lastRead(age)}; started without a quota check` };
   if (unreadable) return { ok: true, known: false, reason: `usage of ${provider} has an unreadable window; the others leave room` };
   return { ok: true, known: true, reason: `${provider}: ${windows.map((w) => `${w.label ?? w.id} ${w.usedPercent}% used`).join(", ")}` };
 }
@@ -97,9 +99,6 @@ export function admit({ settings, providers, readUsageFor, threads, nowMs }) {
   return { ok: true, reason: "", notes };
 }
 
-/** The T3 Code home the server and CLI use. */
-export const t3Home = (env = process.env) => env.T3CODE_HOME || join(homedir(), ".t3");
-
 /**
  * F-809, F-810: the admission check a trigger runs on its resolved start payload. Reads the project's threads with
  * `t3 thread list` (runCli) and the usage of the authors', verifiers' and closing reviewer's providers. The thread the
@@ -130,9 +129,9 @@ export async function admitStart({ payload, settings: read, runCli, nowMs = Date
 export function usageNote(providers, { nowMs = Date.now(), maxAgeMinutes = 60, home = t3Home() } = {}) {
   return [...new Set(providers.filter(Boolean))].map((provider) => {
     const u = readUsage(home, provider);
-    const windows = Array.isArray(u?.windows) ? u.windows.filter((w) => w && typeof w === "object") : [];
+    const windows = windowsOf(u);
     if (!windows.length) return `${provider} unknown${u?.unavailable?.message ? ` (${u.unavailable.message})` : ""}`;
-    const age = Math.round((nowMs - Date.parse(u.checkedAt)) / 60000);
-    return `${provider}: ${windows.map((w) => `${w.label ?? w.id} ${typeof w.usedPercent === "number" ? `${w.usedPercent}%` : "?"} used`).join(", ")}${!(age <= maxAgeMinutes) ? ` (read ${Number.isFinite(age) ? `${age} minutes` : "at an unknown time"} ago)` : ""}`;
+    const age = readingAge(u, nowMs);
+    return `${provider}: ${windows.map((w) => `${w.label ?? w.id} ${typeof w.usedPercent === "number" ? `${w.usedPercent}%` : "?"} used`).join(", ")}${!(age <= maxAgeMinutes) ? ` (read ${lastRead(age)})` : ""}`;
   }).join("; ");
 }

@@ -18,7 +18,12 @@ export const git = (repo, ...args) => {
   if (args.includes("worktree") && args[args.indexOf("worktree") + 1] !== "list") throw new Error("the Factory never creates or changes a worktree; it works on one branch in place");
   return execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 };
+/** Commits the Factory makes itself carry its own name. */
+export const AS_FACTORY = ["-c", "user.email=factory@local", "-c", "user.name=Factory"];
 const tryGit = (repo, ...args) => { try { return git(repo, ...args); } catch { return null; } };
+export const isAncestor = (repo, ancestor, ref) => tryGit(repo, "merge-base", "--is-ancestor", ancestor, ref) !== null;
+/** Local branch names, all of them or those under one folder. */
+const localBranches = (repo, folder = "") => git(repo, "for-each-ref", "--format=%(refname:strip=2)", `refs/heads${folder}`).split(/\r?\n/).map((b) => b.trim()).filter(Boolean);
 
 /** The repository's default branch: origin/HEAD, else main, else master, else the current branch. */
 export function defaultBranch(repo) {
@@ -27,7 +32,7 @@ export function defaultBranch(repo) {
   for (const b of ["main", "master"]) if (tryGit(repo, "rev-parse", "--verify", "--quiet", `refs/heads/${b}`)) return b;
   const current = git(repo, "rev-parse", "--abbrev-ref", "HEAD");
   if (!current.startsWith("factory/") && current !== "HEAD") return current;
-  const bases = git(repo, "for-each-ref", "--format=%(refname:strip=2)", "refs/heads").split(/\r?\n/).filter(b => b && !b.startsWith("factory/"));
+  const bases = localBranches(repo).filter((b) => !b.startsWith("factory/"));
   if (bases.length !== 1) throw new Error("Cannot identify a single base branch. Check the project branches.");
   return bases[0];
 }
@@ -54,25 +59,14 @@ export function uncommittedSettingsWarning(repo) {
 const SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const goalBranch = (goal) => { if (!SLUG.test(goal)) throw new Error(`bad goal id ${JSON.stringify(goal)}`); return `factory/${goal}/main`; };
 
-/** Replay-safe: adopt a goal branch this Factory already created (same base), else create it. Any other existing branch is refused. */
+/** F-107: create the goal branch from a base ref, or on a replay adopt the one already created from it. Any other existing branch is refused. */
 export function ensureGoalBranch(repo, goal, baseRef) {
   const name = goalBranch(goal);
   assertSingleBranch(repo, name);
-  if (tryGit(repo, "rev-parse", "--verify", "--quiet", `refs/heads/${name}`)) {
-    const mb = tryGit(repo, "merge-base", baseRef, name);
-    if (mb && mb === tryGit(repo, "rev-parse", baseRef)) return { branch: name, tip: git(repo, "rev-parse", name), adopted: true };
-    throw new Error(`branch ${name} exists and does not descend from ${baseRef}; refusing to adopt it`);
-  }
-  return { ...createGoalBranch(repo, goal, baseRef), adopted: false };
-}
-
-/** F-107: create the goal branch from a base ref. Refuses an existing branch or a second Factory branch. */
-export function createGoalBranch(repo, goal, baseRef) {
-  const name = goalBranch(goal);
-  assertSingleBranch(repo, name);
-  if (tryGit(repo, "rev-parse", "--verify", "--quiet", `refs/heads/${name}`)) throw new Error(`branch ${name} already exists`);
-  git(repo, "branch", name, baseRef);
-  return { branch: name, tip: git(repo, "rev-parse", name) };
+  const adopted = tryGit(repo, "rev-parse", "--verify", "--quiet", `refs/heads/${name}`) !== null;
+  if (!adopted) git(repo, "branch", name, baseRef);
+  else if (!isAncestor(repo, baseRef, name)) throw new Error(`branch ${name} exists and does not descend from ${baseRef}; refusing to adopt it`);
+  return { branch: name, tip: git(repo, "rev-parse", name), adopted };
 }
 
 /** Worktrees as git lists them: { path, branch }. Read-only; the Factory never adds or removes one. */
@@ -89,44 +83,29 @@ export function listWorktrees(repo, run = git) {
 export const factoryWorktrees = (repo, run = git) => listWorktrees(repo, run).slice(1);
 
 /** Local `factory/*` branches: the single Factory branch lives here. */
-export const factoryBranches = (repo) => git(repo, "for-each-ref", "--format=%(refname:strip=2)", "refs/heads/factory/").split(/\r?\n/).map((b) => b.trim()).filter(Boolean);
+export const factoryBranches = (repo) => localBranches(repo, "/factory/");
 
-/** At most one Factory branch exists per repository. Refuse to create or adopt a second one; the owner decides what to do with the first. */
-export function assertSingleBranch(repo, name) {
-  if (factoryWorktrees(repo).length) throw new Error("A linked worktree exists. Resolve it before starting a goal.");
-  const problem = extraBranchProblem(repo);
-  if (problem) throw new Error(problem);
-  const others = factoryBranches(repo).filter((b) => b !== name);
-  if (others.length) throw new Error(`another Factory branch already exists (${others.join(", ")}); only one is allowed at a time. Merge it or ask the owner to remove it, then start again`);
-}
-
-/** Throw if any Factory worktree or a second Factory branch exists: a thread broke the one-branch rule. */
-export function assertOneBranchState(repo, run = git) {
-  const problem = extraBranchProblem(repo);
-  if (problem) throw new Error(problem);
-  const wts = factoryWorktrees(repo, run);
-  if (wts.length) throw new Error(`a worktree exists (${wts.map((w) => w.path).join(", ")}); the Factory allows none. Nothing was changed; ask the owner to remove it`);
-  const branches = factoryBranches(repo);
-  if (branches.length > 1) throw new Error(`more than one Factory branch exists (${branches.join(", ")}); only one is allowed`);
-}
-
-/**
- * Why a new goal cannot take this checkout now, or "": a worktree, an existing Factory branch, or uncommitted tracked
- * changes. An automatic start asks this before it claims or starts anything.
- */
-function extraBranchProblem(repo) {
+/** How the repository breaks the one-branch rule, or "": a worktree, or any branch besides the base branch and `mine`. */
+function branchProblem(repo, mine = "", run = git) {
   const base = defaultBranch(repo);
-  const extra = git(repo, "for-each-ref", "--format=%(refname:strip=2)", "refs/heads").split(/\r?\n/).filter((b) => b && b !== base && !b.startsWith("factory/"));
-  return extra.length ? `Another local branch exists (${extra.join(", ")}). Resolve it before starting a Factory branch alongside ${base}.` : "";
+  const others = localBranches(repo).filter((b) => b !== base && b !== mine);
+  const extra = others.filter((b) => !b.startsWith("factory/"));
+  if (extra.length) return `Another local branch exists (${extra.join(", ")}). Resolve it before starting a Factory branch alongside ${base}.`;
+  const wts = factoryWorktrees(repo, run);
+  if (wts.length) return `a worktree exists (${wts.map((w) => w.path).join(", ")}); the Factory allows none. Nothing was changed; ask the owner to remove it`;
+  return others.length ? `another Factory branch already exists (${others.join(", ")}); only one is allowed at a time. Merge it or ask the owner to remove it, then start again` : "";
 }
 
+/** Throw unless `name` is the only branch besides the base and there is no worktree. Asked before a goal and after every thread. */
+export function assertSingleBranch(repo, name, run = git) {
+  const problem = branchProblem(repo, name, run);
+  if (problem) throw new Error(problem);
+}
+
+/** Why a new goal cannot take this checkout now, or "". An automatic start asks this before it claims or starts anything. */
 export function checkoutProblem(repo) {
-  const problem = extraBranchProblem(repo);
+  const problem = branchProblem(repo);
   if (problem) return problem;
-  const wts = factoryWorktrees(repo);
-  if (wts.length) return `a worktree exists (${wts.map((w) => w.path).join(", ")}); the Factory allows none`;
-  const branches = factoryBranches(repo);
-  if (branches.length) return `a Factory branch already exists (${branches.join(", ")}); only one is allowed at a time`;
   const dirty = trackedDirty(repo);
   return dirty ? `the project checkout has uncommitted changes (${dirty.split(/\r?\n/).length} file(s)); the Factory never stashes or discards them` : "";
 }
@@ -187,9 +166,7 @@ export function readGoalRecords(repoRoot, folder, goal, projectId) {
 
 export function writeGoalRecord(repoRoot, folder, goal, name, type, record, projectId) {
   validateRecord(type, record);
-  const dir = resolve(repoRoot, folder, goal);
-  if (!dir.startsWith(resolve(repoRoot) + sep) || !insideReal(repoRoot, dir)) throw new Error("goal folder escapes the repository");
-  outputPath(repoRoot, folder, goal);
+  const dir = outputPath(repoRoot, folder, goal);
   const target = outputPath(dir, name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(target, JSON.stringify({ type, installationId: projectId, record }, null, 2) + "\n");

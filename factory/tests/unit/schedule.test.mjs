@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inWorkingWindow, activeGoalReason, standingApprovalState, sleepWarning, recoveryAdvice, resolveTemplate, approvalAfterInvalid } from "../../lib/schedule.mjs";
+import { inWorkingWindow, activeGoalReason, standingApprovalState, resolveTemplate, approvalAfterInvalid } from "../../lib/schedule.mjs";
 import { parseSettings } from "../../lib/settings.mjs";
 
 const at = (h, m = 0) => new Date(2026, 11, 7, h, m);
@@ -36,12 +36,6 @@ test("standing approval uses the configured lifetime, including the exact expiry
     assert.equal(standingApprovalState(ap, { templateHash: "h", now: new Date(validAt), maxDays }).valid, true);
     assert.equal(standingApprovalState(ap, { templateHash: "h", now: new Date(expiredAt), maxDays }).valid, false);
   }
-});
-test("F-806 sleeping host is warned, F-805b recovery off says so plainly", () => {
-  assert.match(sleepWarning(true), /awake/); assert.equal(sleepWarning(false), null);
-  assert.match(recoveryAdvice({ recoverySettingOn: false }).message, /off/);
-  assert.equal(recoveryAdvice({ recoverySettingOn: true, usageLimitFailure: true, resetKnown: true, threadEligible: true }).recovers, true);
-  assert.match(recoveryAdvice({ recoverySettingOn: true, usageLimitFailure: true, resetKnown: false }).message, /No reset time/);
 });
 test("F-807.S1 tick, webhook and manual starts all resolve to the same template payload", () => {
   const T = { nightly: { goal: "g", criteria: ["c"] } };

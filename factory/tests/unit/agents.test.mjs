@@ -106,7 +106,7 @@ test("F-402 verdict parsing: last VERDICT line wins, anything else is inconclusi
 test("F-401.S1 verifiers are fresh threads distinct from the author, one per role, with no extra worktrees or branches", async () => {
   const f = fakeCli(); const orig = f.runCli; let show = 0;
   const runCli = async (a) => (a[1] === "show" ? `reply ${++show}\nVERDICT: pass` : orig(a));
-  const res = await runVerifiers({ runCli, goal: "g1", pkg: "pkg-1", attempt: 1, roles: ["rerun-gates", "diff-audit"], criterion: "AC-1", candidateCommit: "c".repeat(40), branch: "b", worktreePath: "/tmp/cand-wt", authorThread: "author", provider: "p", model: "m" });
+  const res = await runVerifiers({ runCli, goal: "g1", pkg: "pkg-1", attempt: 1, roles: ["rerun-gates", "diff-audit"], criterion: "AC-1", candidateCommit: "c".repeat(40), worktreePath: "/tmp/cand-wt", authorThread: "author", provider: "p", model: "m" });
   assert.equal(res.length, 2); assert.notEqual(res[0].verifierThread, res[1].verifierThread); assert.ok(res.every((r) => r.verifierThread !== "author" && r.outcome === "pass"));
   const starts = f.calls.filter((c) => c[1] === "start");
   assert.ok(starts.every((c) => c.includes("--wait")));

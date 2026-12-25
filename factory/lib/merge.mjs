@@ -1,5 +1,5 @@
 // Merge, push, draft pull request (F-705, F-703, F-704). Real git, in place on one branch; the forge is injected. Never deletes a branch or commit.
-import { git, currentBranch } from "./git.mjs";
+import { AS_FACTORY, currentBranch, git, isAncestor } from "./git.mjs";
 
 /** Files a package branch changed relative to the goal branch. */
 export const changedFiles = (repo, goalBranch, pkgRef) => git(repo, "diff", "--no-renames", "--name-only", `${goalBranch}...${pkgRef}`).split(/\r?\n/).filter(Boolean);
@@ -16,10 +16,10 @@ export function changedSettings(repo, baseSha, commitSha, settingsPath = ".facto
  * git cannot switch or merge (for example uncommitted work in the way); the base branch and the owner's work are left as they were.
  */
 export function mergeIntoBase({ repo, baseBranch, goalBranch, expectedTip }) {
-  const has = (...args) => { try { git(repo, ...args); return true; } catch { return false; } };
+  const merging = () => { try { git(repo, "rev-parse", "--verify", "--quiet", "MERGE_HEAD"); return true; } catch { return false; } };
   if (git(repo, "rev-parse", goalBranch) !== expectedTip) return { merged: false, reason: "the goal branch moved after acceptance" };
-  if (has("merge-base", "--is-ancestor", expectedTip, `refs/heads/${baseBranch}`)) return { merged: true, reason: "" };
-  if (has("rev-parse", "--verify", "--quiet", "MERGE_HEAD")) return { merged: false, reason: `another merge is in progress in the checkout` };
+  if (isAncestor(repo, expectedTip, `refs/heads/${baseBranch}`)) return { merged: true, reason: "" };
+  if (merging()) return { merged: false, reason: `another merge is in progress in the checkout` };
   // Uncommitted work is kept: git itself refuses a switch or merge that would overwrite it, and that refusal is the reason reported.
   const start = currentBranch(repo);
   let ok = false;
@@ -28,9 +28,9 @@ export function mergeIntoBase({ repo, baseBranch, goalBranch, expectedTip }) {
       try { git(repo, "checkout", "--quiet", baseBranch); }
       catch (e) { return { merged: false, reason: `git could not switch to ${baseBranch}: ${String(e.stderr || e.stdout || e.message).trim()}` }; }
     }
-    try { git(repo, "-c", "user.email=factory@local", "-c", "user.name=Factory", "merge", "--no-ff", "-m", `factory: merge ${goalBranch}`, expectedTip); }
+    try { git(repo, ...AS_FACTORY, "merge", "--no-ff", "-m", `factory: merge ${goalBranch}`, expectedTip); }
     catch (e) {
-      if (has("rev-parse", "--verify", "--quiet", "MERGE_HEAD")) git(repo, "merge", "--abort");
+      if (merging()) git(repo, "merge", "--abort");
       return { merged: false, reason: `git could not merge: ${String(e.stderr || e.stdout || e.message).trim()}` };
     }
     ok = true;
@@ -79,21 +79,9 @@ export async function openDraftPullRequest({ forge, pushApproved, pushed, base, 
   return pr;
 }
 
-/** F-704.S2: factory.release is the owner's decision to ship. It authorizes nothing: no ready-marking, no merge. */
-export function recordRelease({ choice, reason, answeredBy }) {
-  return { gateKind: "factory.release", choice, reason: reason ?? "", answeredBy, actionsTaken: [], note: "The Factory never marks the pull request ready or merges it." };
-}
-
-/** Format refused packages and their reasons for gate-accept and logs. */
-export function formatRefused(refused = []) {
-  if (!refused.length) return "";
-  return `Refused: ${refused.map((r) => `${r.id} (${r.reason})`).join("; ")}.`;
-}
-
 /** F-703.S1: the summary a factory.accept question carries. */
 export function acceptSummary({ repo, baseBranch, goalBranch, evidenceCount, verdicts, refused = [] }) {
   const stat = git(repo, "diff", "--shortstat", `${baseBranch}...${goalBranch}`) || "no changes";
   const names = changedFiles(repo, baseBranch, goalBranch);
-  const ref = formatRefused(refused);
-  return `Diff ${baseBranch}..${goalBranch}: ${stat}. Files: ${names.slice(0, 8).join(", ")}${names.length > 8 ? `, +${names.length - 8} more` : ""}. Evidence entries: ${evidenceCount}. Verdicts: ${verdicts.map((v) => `${v.criterion}=${v.verdict}`).join(", ")}.${ref ? ` ${ref}` : ""}`;
+  return `Diff ${baseBranch}..${goalBranch}: ${stat}. Files: ${names.slice(0, 8).join(", ")}${names.length > 8 ? `, +${names.length - 8} more` : ""}. Evidence entries: ${evidenceCount}. Verdicts: ${verdicts.map((v) => `${v.criterion}=${v.verdict}`).join(", ")}.${refused.length ? ` Refused: ${refused.map((r) => `${r.id} (${r.reason})`).join("; ")}.` : ""}`;
 }

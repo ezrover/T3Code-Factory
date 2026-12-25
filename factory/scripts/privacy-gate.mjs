@@ -284,15 +284,7 @@ export function scanStaged(repoRoot, opts = {}) {
   const scanOpts = { blocklist, allowedAuthors };
   const hits = [];
 
-  const author = parseGitIdent(gitOut(repoRoot, ["var", "GIT_AUTHOR_IDENT"]));
-  const committer = parseGitIdent(gitOut(repoRoot, ["var", "GIT_COMMITTER_IDENT"]));
-  hits.push(...scanCommitIdentity({
-    sha: "staged",
-    authorName: author.name,
-    authorEmail: author.email,
-    committerName: committer.name,
-    committerEmail: committer.email,
-  }, scanOpts));
+  hits.push(...scanCommitIdentity({ ...configuredIdentity(repoRoot), sha: "staged" }, scanOpts));
 
   const files = gitOut(repoRoot, ["diff", "--cached", "--name-only", "--diff-filter=ACMR"])
     .split(/\r?\n/)
@@ -403,73 +395,48 @@ function repoRootFromCwd(cwd = process.cwd()) {
   catch { return resolve(fileURLToPath(new URL("../..", import.meta.url))); }
 }
 
+/** The author and committer git would use for a commit made now. */
+const configuredIdentity = (repoRoot) => {
+  const [author, committer] = ["GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"].map((name) => parseGitIdent(gitOut(repoRoot, ["var", name])));
+  return { sha: "working-config", authorName: author.name, authorEmail: author.email, committerName: committer.name, committerEmail: committer.email };
+};
+
+/**
+ * Working tree, current branch history (HEAD) and the configured git identity. Internal T3 checkpoints (refs/t3/*) and
+ * unpushed local branches are left out here; pre-push scans every outgoing commit.
+ */
+function scanRepo(repoRoot) {
+  const tree = scanWorkingTree(repoRoot), history = scanCommits(repoRoot, ["HEAD"]);
+  const identity = scanCommitIdentity(configuredIdentity(repoRoot), { blocklist: loadLocalBlocklist(repoRoot), allowedAuthors: loadAllowedAuthors(repoRoot) });
+  return { hits: [...identity, ...tree.hits, ...history.hits], filesScanned: tree.filesScanned, commitsScanned: history.commitsScanned };
+}
+
+/** Each mode: what it scans, what a hit is called, and what was covered. `--repo` is the default. */
+const MODES = {
+  "--staged": { scan: scanStaged, failed: "BLOCKED COMMIT", covered: (r) => `${r.filesScanned} staged file(s) + commit identity` },
+  "--message": { scan: (root, args) => scanMessage(root, resolve(args[args.indexOf("--message") + 1])), failed: "BLOCKED COMMIT MESSAGE", covered: () => "the commit message" },
+  "--push": { scan: (root) => scanPrePushInput(root, process.stdin.isTTY ? "" : readFileSync(0, "utf8")), failed: "BLOCKED PUSH", covered: (r) => `${r.commitsScanned} commit(s), ${r.filesScanned} file(s)` },
+  "--all-commits": { scan: (root) => scanCommits(root, ["--exclude=refs/t3/*", "--all"]), failed: "FAILED", covered: (r) => `${r.commitsScanned} commit(s), ${r.filesScanned} file(s)` },
+  "--repo": { scan: scanRepo, failed: "FAILED", covered: (r) => `${r.filesScanned} tree file(s), ${r.commitsScanned} commit(s)` },
+};
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const repoRoot = repoRootFromCwd();
   try {
+    const repoRoot = repoRootFromCwd();
     if (args.includes("--install-hooks")) {
-      const dir = installHooks(repoRoot);
-      console.log(`Privacy git hooks installed (core.hooksPath = .githooks -> ${dir})`);
-      process.exit(0);
+      console.log(`Privacy git hooks installed (core.hooksPath = .githooks -> ${installHooks(repoRoot)})`);
+    } else {
+      const mode = Object.keys(MODES).find((name) => args.includes(name)) ?? "--repo";
+      const { scan, failed, covered } = MODES[mode];
+      const result = scan(repoRoot, args);
+      if (result.hits.length) {
+        console.error(`PRIVACY GATE ${failed} (${result.hits.length} issue(s); scanned ${covered(result)}):\n- ${result.hits.join("\n- ")}`);
+        process.exitCode = 1;
+      } else if (mode !== "--message") console.log(`privacy-gate ${mode}: PASS (${covered(result)} clean)`);
     }
-    if (args.includes("--staged")) {
-      const r = scanStaged(repoRoot);
-      if (r.hits.length) {
-        console.error(`PRIVACY GATE BLOCKED COMMIT (${r.hits.length} issue(s) across ${r.filesScanned} staged file(s)):\n- ${r.hits.join("\n- ")}`);
-        process.exit(1);
-      }
-      console.log(`privacy-gate --staged: PASS (${r.filesScanned} staged file(s) + commit identity clean)`);
-      process.exit(0);
-    }
-    if (args.includes("--message")) {
-      const r = scanMessage(repoRoot, resolve(args[args.indexOf("--message") + 1]));
-      if (r.hits.length) {
-        console.error(`PRIVACY GATE BLOCKED COMMIT MESSAGE (${r.hits.length} issue(s)):\n- ${r.hits.join("\n- ")}`);
-        process.exit(1);
-      }
-      process.exit(0);
-    }
-    if (args.includes("--push")) {
-      const stdin = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
-      const r = scanPrePushInput(repoRoot, stdin);
-      if (r.hits.length) {
-        console.error(`PRIVACY GATE BLOCKED PUSH (${r.hits.length} issue(s) across ${r.commitsScanned} commit(s), ${r.filesScanned} file(s)):\n- ${r.hits.join("\n- ")}`);
-        process.exit(1);
-      }
-      console.log(`privacy-gate --push: PASS (${r.commitsScanned} commit(s), ${r.filesScanned} file(s) clean)`);
-      process.exit(0);
-    }
-    if (args.includes("--all-commits")) {
-      const r = scanCommits(repoRoot, ["--exclude=refs/t3/*", "--all"]);
-      if (r.hits.length) {
-        console.error(`PRIVACY GATE FAILED (--all-commits, ${r.hits.length} issue(s) across ${r.commitsScanned} commit(s)):\n- ${r.hits.join("\n- ")}`);
-        process.exit(1);
-      }
-      console.log(`privacy-gate --all-commits: PASS (${r.commitsScanned} commit(s), ${r.filesScanned} file(s) clean)`);
-      process.exit(0);
-    }
-    // Default / --repo: scan working tree + current branch history (HEAD) + current git author/committer identity.
-    // Internal T3 checkpoints (refs/t3/*) and unpushed local branches are excluded here; pre-push scans every outgoing commit.
-    const tree = scanWorkingTree(repoRoot);
-    const hist = scanCommits(repoRoot, ["HEAD"]);
-    const author = parseGitIdent(gitOut(repoRoot, ["var", "GIT_AUTHOR_IDENT"]));
-    const committer = parseGitIdent(gitOut(repoRoot, ["var", "GIT_COMMITTER_IDENT"]));
-    const idHits = scanCommitIdentity({
-      sha: "working-config",
-      authorName: author.name,
-      authorEmail: author.email,
-      committerName: committer.name,
-      committerEmail: committer.email,
-    }, { blocklist: loadLocalBlocklist(repoRoot), allowedAuthors: loadAllowedAuthors(repoRoot) });
-    const allHits = [...idHits, ...tree.hits, ...hist.hits];
-    if (allHits.length) {
-      console.error(`PRIVACY GATE FAILED (${allHits.length} issue(s)):\n- ${allHits.join("\n- ")}`);
-      process.exit(1);
-    }
-    console.log(`privacy-gate --repo: PASS (${tree.filesScanned} tree file(s), ${hist.commitsScanned} commit(s) clean)`);
-    process.exit(0);
   } catch (e) {
     console.error(`privacy-gate error: ${e.message}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }

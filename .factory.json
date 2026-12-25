@@ -2,5 +2,5 @@
   "factoryFolder": "pilot-records",
   "agents": { "permissionMode": "auto" },
   "harness": { "agentsRepoPath": "" },
-  "verification": { "swarmLanes": 2, "maxRounds": 2, "maxParallelPackages": 1 }
+  "verification": { "swarmLanes": 2, "maxRounds": 2 }
 }

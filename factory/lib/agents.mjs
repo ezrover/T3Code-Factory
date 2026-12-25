@@ -1,7 +1,9 @@
-import { parseList } from "./cli.mjs";
-import { safeMessage } from "./recovery.mjs";
 // Agent launcher with tracked request ids (F-204, F-207). `runCli(args)` is injected: it runs the `t3` CLI and returns stdout.
 // A launch is exactly-once only when a started thread is positively identified by the request-id token in its title.
+import { parseList } from "./cli.mjs";
+import { safeMessage } from "./recovery.mjs";
+import { RUNTIME_MODES } from "./settings.mjs";
+
 export class AmbiguousLaunchError extends Error {
   constructor(requestId, why) { super(`launch of ${requestId} is ambiguous: ${why}. The Factory will not retry automatically; decide at the gate.`); this.requestId = requestId; }
 }
@@ -24,6 +26,8 @@ export async function reportTo(runCli, parent, thread) {
 
 /** The agent's last reply in `thread show` output. The prompt above it is never mistaken for an answer. */
 export const lastReply = (shown) => { const s = String(shown); const at = s.lastIndexOf("[assistant]"); return at < 0 ? "" : s.slice(at + "[assistant]".length).trim(); };
+/** The same for text that may be a bare reply instead of `thread show` output. */
+export const replyIn = (text) => (/\[(user|assistant)\]/.test(text) ? lastReply(text) : String(text ?? ""));
 
 export const requestId = (goal, pkg, attempt) => `factory:${goal}:${pkg}:${attempt}`;
 export const titleFor = (rid, label) => `${label} [${rid}]`;
@@ -86,7 +90,6 @@ export async function launchPackage({ runCli, goal, pkg, attempt, label, message
   throw new AmbiguousLaunchError(rid, replyLost ? `the reply was lost and no thread carries the token yet (${cause})` : "the launch returned but no thread carries the token");
 }
 
-const ORDER = ["approval-required", "auto-accept-edits", "auto", "full-access"];
 /** A thread that died is refused with its provider and T3 Code's own error, so the owner can tell a usage limit from a crash. */
 async function assertTaken(runCli, thread) {
   if (!["failed", "cancelled", "interrupted", "rolled_back"].includes(thread.status)) return;
@@ -97,10 +100,10 @@ async function assertTaken(runCli, thread) {
   throw new Error(`thread ${thread.threadId} ended as ${thread.status}; its work is not taken${why ? ` (${why})` : ""}`);
 }
 function verifyMode(thread, extra, approvedMode) {
-  if (approvedMode && !ORDER.includes(thread.runtimeMode)) throw new Error(`thread ${thread.threadId} reports no known permission mode`);
+  if (approvedMode && !RUNTIME_MODES.includes(thread.runtimeMode)) throw new Error(`thread ${thread.threadId} reports no known permission mode`);
   // Full access is used only when the owner's own starting thread has it (owner decision 2026-12-07).
   if (thread.runtimeMode === "full-access" && approvedMode !== "full-access") throw new FullAccessError(thread.threadId);
-  if (approvedMode && ORDER.indexOf(thread.runtimeMode) > ORDER.indexOf(approvedMode)) throw new Error(`thread ${thread.threadId} runs at ${thread.runtimeMode}, above the approved ${approvedMode}`);
+  if (approvedMode && RUNTIME_MODES.indexOf(thread.runtimeMode) > RUNTIME_MODES.indexOf(approvedMode)) throw new Error(`thread ${thread.threadId} runs at ${thread.runtimeMode}, above the approved ${approvedMode}`);
   return { ...extra, threadId: thread.threadId, runtimeMode: thread.runtimeMode, status: thread.status, title: thread.title };
 }
 

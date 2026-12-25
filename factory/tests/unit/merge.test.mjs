@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { git } from "../../lib/git.mjs";
-import { changedSettings, pushGoalBranch, openDraftPullRequest, recordRelease, acceptSummary, formatRefused } from "../../lib/merge.mjs";
+import { changedSettings, pushGoalBranch, openDraftPullRequest, acceptSummary } from "../../lib/merge.mjs";
 
 const sh = (cwd, ...a) => execFileSync("git", ["-c", "user.email=t@t.t", "-c", "user.name=t", ...a], { cwd, encoding: "utf8" }).trim();
 function fixture() {
@@ -27,27 +27,27 @@ test("F-703.S2 no push before approval; after approval only the goal ref reaches
   const r = pushGoalBranch({ repo: d, remote: "origin", branch: "factory/g/main", pushApproved: true, expectedTip: git(d, "rev-parse", "factory/g/main") });
   assert.equal(r.ref, "refs/heads/factory/g/main"); assert.equal(sh(bare, "for-each-ref", "--format=%(refname)").trim(), "refs/heads/factory/g/main");
 });
-test("F-704.S1 draft PR only after push approval and push; a forge that ignores draft is rejected; release authorizes nothing", async () => {
+test("F-704.S1 draft PR only after push approval and push; a forge that ignores draft is rejected", async () => {
   const calls = []; const forge = { createPullRequest: async (a) => { calls.push(a); return { url: "u", draft: a.draft }; } };
   await assert.rejects(openDraftPullRequest({ forge, pushApproved: false, pushed: null, base: "main", title: "t", body: "b" }), /only after factory.push/);
   assert.equal(calls.length, 0);
   const pr = await openDraftPullRequest({ forge, pushApproved: true, pushed: { ref: "refs/heads/factory/g/main" }, base: "main", title: "t", body: "b" });
   assert.equal(pr.draft, true); assert.equal(calls[0].draft, true); assert.equal(calls[0].head, "factory/g/main");
   await assert.rejects(openDraftPullRequest({ forge: { createPullRequest: async () => ({ draft: false }) }, pushApproved: true, pushed: { ref: "refs/heads/x" }, base: "main", title: "t", body: "b" }), /draft/);
-  const rel = recordRelease({ choice: "Ship", answeredBy: "cli" }); assert.deepEqual(rel.actionsTaken, []); assert.equal(calls.length, 1);
+  assert.equal(calls.length, 1);
 });
 test("F-703.S1 the accept summary names the diff, evidence, verdicts, and refused reasons", () => {
   const { d } = fixture(); sh(d, "checkout", "-q", "factory/g/main"); writeFileSync(join(d, "a.txt"), "one\n"); sh(d, "commit", "-qam", "p1"); sh(d, "checkout", "-q", "main");
   const s = acceptSummary({ repo: d, baseBranch: "main", goalBranch: "factory/g/main", evidenceCount: 3, verdicts: [{ criterion: "AC-1", verdict: "pass" }], refused: [{ id: "pkg-2", reason: "out of scope: extra.md" }] });
   assert.match(s, /a\.txt/); assert.match(s, /Evidence entries: 3/); assert.match(s, /AC-1=pass/);
   assert.match(s, /Refused: pkg-2 \(out of scope: extra\.md\)/);
-  assert.equal(formatRefused([]), "");
+  assert.doesNotMatch(acceptSummary({ repo: d, baseBranch: "main", goalBranch: "factory/g/main", evidenceCount: 0, verdicts: [] }), /Refused/);
 });
 
 test("an accepted goal is merged into the base branch, keeping uncommitted work, and a blocked merge changes nothing", async () => {
   const { mergeIntoBase } = await import("../../lib/merge.mjs");
   const { execFileSync } = await import("node:child_process");
-  const { mkdtempSync, writeFileSync, readFileSync, existsSync } = await import("node:fs");
+  const { mkdtempSync, writeFileSync, readFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const repo = mkdtempSync(join(tmpdir(), "fac-b-"));

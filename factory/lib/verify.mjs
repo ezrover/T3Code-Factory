@@ -1,5 +1,6 @@
 // Verification rules (F-401..F-406, F-209). Verifier launches go through lib/agents.mjs launchPackage.
 import { checkEntry } from "./evidence.mjs";
+import { inScope, normal } from "./files.mjs";
 
 export const SIGNALS = ["rerun-gates", "live-surface", "diff-audit"];
 
@@ -28,8 +29,5 @@ export function judge({ candidateCommit, results, goalDir }) {
   return { verdict: "inconclusive", blocksMerge: true, reason: "no passing signal" };
 }
 
-/** F-209: files changed outside the plan's file scope. scope entries are path prefixes; settings file is always excluded. */
-export function outOfScope(changedFiles, scope, settingsPath = ".factory.json") {
-  const norm = (p) => p.replaceAll("\\", "/").replace(/^\.\//, "");
-  return changedFiles.map(norm).filter((f) => f === settingsPath || !scope.map(norm).some((s) => f === s || f.startsWith(s.endsWith("/") ? s : s + "/")));
-}
+/** F-209: files changed outside the plan's file scope. The settings file is always outside. */
+export const outOfScope = (changedFiles, scope) => changedFiles.map(normal).filter((f) => f === ".factory.json" || !inScope(f, scope));

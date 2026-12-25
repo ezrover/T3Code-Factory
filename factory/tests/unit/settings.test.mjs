@@ -35,6 +35,7 @@ test("unknown mode, out-of-range and bad types are rejected by field", () => {
   bad({ merge: { singleBranch: false } }, "merge.singleBranch");
   bad({ merge: { removeWorktrees: true } }, "merge.removeWorktrees");
   bad({ schemaVersion: 2 }, "schemaVersion");
+  bad({ schemaVersion: null }, "schemaVersion"); bad({ factoryFolder: null }, "factoryFolder");
 });
 test("invalid JSON (comments, trailing comma) is an error, never a fallback", () => {
   assert.throws(() => parseSettings('{"a":1,}'), SettingsError);

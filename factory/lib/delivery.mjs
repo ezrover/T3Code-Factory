@@ -5,15 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { redact } from "./evidence.mjs";
 import { outputPath } from "./files.mjs";
-import { git, insideReal, readSettingsFromDefaultBranch } from "./git.mjs";
+import { git, insideReal, isAncestor, readSettingsFromDefaultBranch } from "./git.mjs";
 
 /** Where one run's readable log is kept: <records folder>/<goal>/run-<run id>.log. */
-export const runLogPath = (repo, goal, runId) => join(repo, readSettingsFromDefaultBranch(repo).factoryFolder, goal, `run-${String(runId).replace(/[^a-z0-9-]/gi, "").slice(0, 16)}.log`);
+const runLogPath = (repo, folder, goal, runId) => join(repo, folder, goal, `run-${String(runId).replace(/[^a-z0-9-]/gi, "").slice(0, 16)}.log`);
 
-/** Append one timestamped line. A replayed step passes the same key and adds nothing. */
-export function runLog({ repo, goal, runId, key, text }) {
+/** Append one timestamped line. A replayed step passes the same key and adds nothing. Without `folder` the project's settings name it. */
+export function runLog({ repo, folder, goal, runId, key, text }) {
   if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(goal)) return "";
-  const file = runLogPath(repo, goal, runId);
+  const file = runLogPath(repo, folder ?? readSettingsFromDefaultBranch(repo).factoryFolder, goal, runId);
   if (!insideReal(repo, file)) throw new Error("run log escapes the repository");
   outputPath(repo, file);
   mkdirSync(join(file, ".."), { recursive: true });
@@ -59,8 +59,7 @@ export function completionSignals({ repo, baseBranch, tip, mergedIntoBase, candi
   const missing = criteria.filter((c) => !verdicts.some((v) => v.criterion === c));
   const verifiersPass = verdicts.length > 0 && missing.length === 0 && verdicts.every((v) => v.verdict === "pass");
   const integrationClean = String(integration).trim() !== "" && !String(integration).startsWith("integration test failed");
-  let onBase = null;
-  if (mergedIntoBase) { try { git(repo, "merge-base", "--is-ancestor", tip, `refs/heads/${baseBranch}`); onBase = true; } catch { onBase = false; } }
+  const onBase = mergedIntoBase ? isAncestor(repo, tip, `refs/heads/${baseBranch}`) : null;
   const disagreements = [
     ...(authorsDone ? [] : [`${candidates.filter((c) => c.verified).length} of ${packageCount} package(s) verified`]),
     ...(allMerged ? [] : [`${mergedIds?.length ?? 0} of ${packageCount} package(s) merged into the goal branch, ${refused} refused`]),

@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // Usage: node factory/runs.mjs [--out <file>] [--limit <n>] [--t3 <t3 binary>] [--base-dir <T3 home>]
 // Prints one Markdown status page of the Factory's runs (F-304). With --out it writes the page there instead.
-import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { formatRunsReport } from "./lib/runs.mjs";
-import { cliOptions, parseList, resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
+import { parseList, resolveT3, t3Runner, options, reportFailure } from "./lib/cli.mjs";
 
 let operation = "command";
 try {
@@ -16,7 +15,7 @@ try {
   const t3 = resolveT3(opt("--t3", "t3"));
   const limit = String(Math.min(500, Math.max(1, Number(opt("--limit", "100")) || 100)));
   // Only stdout is JSON: `t3 workflow list` writes its paging note to stderr.
-  const cli = (args) => new Promise((res, rej) => execFile(...t3Command(t3, args, opt("--base-dir")), cliOptions(), (e, o, s) => (e ? rej(new Error(String(s || e.message))) : res(String(o)))));
+  const cli = t3Runner(t3, opt("--base-dir"));
   const json = async (args) => parseList(await cli(args), args[1]);
 
   const [runs, skipped, questions] = await Promise.all([

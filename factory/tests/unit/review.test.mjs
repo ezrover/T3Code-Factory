@@ -12,7 +12,8 @@ import { assertProposalPath } from "../../lib/harness.mjs";
 import { improveFactory } from "../../lib/improve.mjs";
 import { install, uninstall, workflowsDir } from "../../install.mjs";
 import { validateRecord } from "../../lib/records.mjs";
-import { goalIdFor, modeProblem, overlaps, standingApprovalState } from "../../lib/schedule.mjs";
+import { overlaps } from "../../lib/files.mjs";
+import { goalIdFor, modeProblem, standingApprovalState } from "../../lib/schedule.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const tmp = () => mkdtempSync(join(tmpdir(), "fac-r-"));

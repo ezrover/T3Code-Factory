@@ -61,7 +61,7 @@ Write a goal file outside your repository, using your own project path, ID, prov
   "baseBranch": "main",
   "packages": [{"id": "pkg-docs-1", "title": "Test instructions", "message": "Document and check the existing test command"}],
   "provider": "codex",
-  "model": "gpt-6.2-sol"
+  "model": "gpt-6.3-astra"
 }
 ```
 

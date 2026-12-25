@@ -1,21 +1,24 @@
 #!/usr/bin/env node
 // One-time install for the Factory (F-101, F-110). Copies factory.ts and lib/*.mjs into the T3 workflows folder.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync, realpathSync, renameSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseSettings } from "./lib/settings.mjs";
+import { parseSettings, RUNTIME_MODES } from "./lib/settings.mjs";
 import { git } from "./lib/git.mjs";
-import { withProjectMode } from "./lib/inherit.mjs";
-import { options, reportFailure } from "./lib/cli.mjs";
+import { setProjectMode } from "./lib/inherit.mjs";
+import { options, reportFailure, settingsPath } from "./lib/cli.mjs";
+import { sha256File } from "./lib/evidence.mjs";
 import { outputPath } from "./lib/files.mjs";
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const ENTRIES = ["factory.ts", "factory-hook.ts", "factory-recurring.ts", "factory-monitor.ts", "factory-intake.ts"];
 const LIBDIR = "factory-lib";
 const MANIFEST = join(LIBDIR, ".manifest.json");
-const sha = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
+/** The only files an install may ever have written, so the only ones a manifest can make it remove. */
+const KNOWN = /^(factory(-hook|-recurring|-monitor|-intake)?\.ts|factory-lib[\\/][a-z0-9_-]+\.mjs)$/;
+const settingsBeside = (dir) => settingsPath(join(dir, ".."));
 
 export function workflowsDir({ home, env = process.env } = {}) {
   if (home) return join(home, ".t3", "workflows");
@@ -23,8 +26,6 @@ export function workflowsDir({ home, env = process.env } = {}) {
   if (env.T3CODE_HOME) return join(resolve(env.T3CODE_HOME), "workflows");
   return join(homedir(), ".t3", "workflows");
 }
-
-const RUNTIME_MODES = ["approval-required", "auto-accept-edits", "auto", "full-access"];
 
 /** Prepare a project without overwriting its existing policy or committing anything. */
 export function setupProject({ project, agentsRepo, dir, projectId, runtimeMode }) {
@@ -43,10 +44,9 @@ export function setupProject({ project, agentsRepo, dir, projectId, runtimeMode 
   const next = requested ? { ...raw, harness: { ...raw.harness, agentsRepoPath: requested.replaceAll("\\", "/") } } : raw;
   const cfg = parseSettings(JSON.stringify(next), file);
   const targetMode = runtimeMode ?? cfg.agents.permissionMode;
-  let settingsFile, t3Settings, current;
+  let current;
   if (projectId) {
-    settingsFile = join(dir, "..", "userdata", "settings.json");
-    t3Settings = JSON.parse(readFileSync(settingsFile, "utf8"));
+    const t3Settings = JSON.parse(readFileSync(settingsBeside(dir), "utf8"));
     if (t3Settings.workflowsEnabled !== true) throw new Error(workflowsOffMessage(dir));
     current = t3Settings.projectSettingsOverrides?.[projectId]?.defaultRuntimeMode;
     if (current && current !== targetMode && runtimeMode === undefined) {
@@ -54,11 +54,7 @@ export function setupProject({ project, agentsRepo, dir, projectId, runtimeMode 
     }
   }
   if (!existing || (requested && !settings.harness.agentsRepoPath)) writeFileSync(file, JSON.stringify(next, null, 2) + "\n");
-  if (settingsFile && current !== targetMode) {
-    const temp = `${settingsFile}.factory-${process.pid}.tmp`;
-    writeFileSync(temp, JSON.stringify(withProjectMode(t3Settings, projectId, targetMode), null, 2) + "\n", { flag: "wx" });
-    renameSync(temp, settingsFile);
-  }
+  if (projectId && current !== targetMode) setProjectMode(settingsBeside(dir), projectId, targetMode);
   return { file, mode: targetMode };
 }
 
@@ -91,9 +87,8 @@ function readManifest(dir) {
 
 /** F-102: are Workflows on in this T3 home? Returns an instruction when not, else null. */
 export function workflowsOffMessage(dir) {
-  const settings = join(dir, "..", "userdata", "settings.json");
   let on = false;
-  try { on = JSON.parse(readFileSync(settings, "utf8")).workflowsEnabled === true; } catch { on = false; }
+  try { on = JSON.parse(readFileSync(settingsBeside(dir), "utf8")).workflowsEnabled === true; } catch { on = false; }
   return on ? null : "Workflows are off in T3 Code. Turn on Settings > Labs > Workflows (or set workflowsEnabled to true in ~/.t3/userdata/settings.json), then start the Factory. No records were created.";
 }
 
@@ -117,7 +112,7 @@ export function install({ dir, force = false }) {
   for (const [, rel] of [...plan, [null, source]]) {
     const dest = outputPath(dir, rel);
     // source.mjs is generated for this checkout and is refreshed on every upgrade.
-    if (rel !== source && existsSync(dest) && owned(rel) && sha(dest) !== owned(rel) && !force) {
+    if (rel !== source && existsSync(dest) && owned(rel) && sha256File(dest) !== owned(rel) && !force) {
       throw new Error(`${dest} has local changes. Save them before using --force to replace the file.`);
     }
     if (existsSync(dest) && !owned(rel) && !force) {
@@ -129,25 +124,24 @@ export function install({ dir, force = false }) {
   const files = {};
   for (const [src, rel] of plan) {
     const dest = join(dir, rel);
-    const digest = sha(src);
+    const digest = sha256File(src);
     files[rel] = digest;
-    if (existsSync(dest) && sha(dest) === digest) continue;
+    if (existsSync(dest) && sha256File(dest) === digest) continue;
     copyFileSync(src, dest); changed++;
   }
   // F-902: the installed workflow needs to know where its own source is, to improve it after a run.
   const sourceDest = join(dir, source);
   const sourceBody = `export const repo = ${JSON.stringify(resolve(SRC, ".."))};\n`;
   const sourceDigest = createHash("sha256").update(sourceBody).digest("hex");
-  if (!existsSync(sourceDest) || sha(sourceDest) !== sourceDigest) { writeFileSync(sourceDest, sourceBody); changed++; }
+  if (!existsSync(sourceDest) || sha256File(sourceDest) !== sourceDigest) { writeFileSync(sourceDest, sourceBody); changed++; }
   files[source.replaceAll("\\", "/")] = sourceDigest;
   // Prune previously manifest-owned files that are no longer needed by the workflows (if unmodified).
-  const KNOWN = /^(factory(-hook|-recurring|-monitor|-intake)?\.ts|factory-lib[\\/][a-z0-9_-]+\.mjs)$/;
   const currentKeys = new Set(Object.keys(files).map((k) => k.replaceAll("\\", "/")));
   for (const [rel, prevDigest] of Object.entries(manifest.files)) {
     const norm = rel.replaceAll("\\", "/");
     if (currentKeys.has(norm) || !KNOWN.test(rel)) continue;
     const stale = outputPath(dir, rel);
-    if (existsSync(stale) && (force || sha(stale) === prevDigest)) { rmSync(stale); changed++; }
+    if (existsSync(stale) && (force || sha256File(stale) === prevDigest)) { rmSync(stale); changed++; }
   }
   writeFileSync(join(dir, MANIFEST), JSON.stringify({ files }, null, 2) + "\n");
   return { action: changed === 0 ? "unchanged" : "installed", files: Object.keys(files) };
@@ -157,12 +151,11 @@ export function install({ dir, force = false }) {
 export function uninstall({ dir, force = false }) {
   const manifest = readManifest(dir);
   const removed = [], kept = [];
-  const KNOWN = /^(factory(-hook|-recurring|-monitor|-intake)?\.ts|factory-lib[\\/][a-z0-9_-]+\.mjs)$/;
   for (const [rel, digest] of Object.entries(manifest.files)) {
     if (!KNOWN.test(rel)) { kept.push(rel); continue; }
     const p = outputPath(dir, rel);
     if (!existsSync(p)) continue;
-    if (sha(p) !== digest && !force) { kept.push(rel); continue; }
+    if (sha256File(p) !== digest && !force) { kept.push(rel); continue; }
     rmSync(p); removed.push(rel);
   }
   if (kept.length === 0) { rmSync(join(dir, MANIFEST), { force: true }); try { rmdirSync(join(dir, LIBDIR)); } catch { /* not empty: leave it */ } }

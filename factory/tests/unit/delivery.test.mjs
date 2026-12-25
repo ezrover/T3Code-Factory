@@ -44,6 +44,8 @@ test("F-408 crossFamily picks another provider, and require refuses the authors'
   assert.equal(chooseVerifier(of({ verification: { crossFamily: "prefer" } }), author).provider, "codex");
   const own = of({ verification: { crossFamily: "require" }, verifiers: { provider: "claudeAgent" } });
   assert.throws(() => chooseVerifier(own, author), /require/);
+  const bare = of({ verification: { crossFamily: "prefer" }, improvement: { reviewers: { [author.provider]: { provider: "codex", model: "m" } } } });
+  assert.deepEqual(chooseVerifier(bare, { ...author, modelOptions: ["effort=high"] }).modelOptions, [], "the author's options never reach another provider");
   assert.equal(chooseVerifier(of({ verification: { crossFamily: "prefer" } }), { ...author, provider: "x" }).provider, "x");
 });
 

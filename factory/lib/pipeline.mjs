@@ -1,7 +1,7 @@
 // Pipeline elements (F-208): decomposition, concurrency, bounded correction, diminishing returns, re-verification, integration test.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { goalBranch } from "./git.mjs";
+import { AS_FACTORY, currentBranch, git, goalBranch, isAncestor, trackedDirty } from "./git.mjs";
 
 /** Pure input validation shared by offline checks, CLI launches and workflow admission. */
 export function checkGoal(input) {
@@ -73,8 +73,12 @@ export function nextAction({ history, maxRounds }) {
   return { action: "correct", reason: `round ${rounds + 1} of ${maxRounds}` };
 }
 
-/** The acceptance answer. choice is undefined when there is no answer (withdrawn question): neither Accept nor Reject. */
-export const acceptanceOutcome = (choice) => (choice === undefined ? "withdrawn" : choice === "Accept" ? "accept" : "reject");
+/**
+ * What the acceptance answer of a cycle leads to. choice is undefined when there is no answer (withdrawn question):
+ * neither Accept nor Reject. A rejected result is rebuilt until `rebuilds` (limits.acceptCycles) are used up.
+ */
+export const acceptanceOutcome = (choice, { cycle, rebuilds }) =>
+  choice === undefined ? "withdrawn" : choice === "Accept" ? "accept" : cycle <= rebuilds ? "rebuild" : "stop";
 
 /**
  * F-409: run the integration command on `sha` in the repository's own checkout, detached, so no worktree and no branch is made.
@@ -85,38 +89,37 @@ export const acceptanceOutcome = (choice) => (choice === undefined ? "withdrawn"
  * the check fails, and the reason says where the checkout was left.
  */
 export async function integrationTestAtCommit({ repo, sha, base = "", command, args = [] }) {
-  const git = (...a) => execFileSync("git", a, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const baseTip = base ? git("rev-parse", `refs/heads/${base}`) : "";
-  const behind = baseTip !== "" && (() => { try { git("merge-base", "--is-ancestor", baseTip, sha); return false; } catch { return true; } })();
-  const dirty = git("status", "--porcelain", "--untracked-files=no");
+  const baseTip = base ? git(repo, "rev-parse", `refs/heads/${base}`) : "";
+  const behind = baseTip !== "" && !isAncestor(repo, baseTip, sha);
+  const dirty = trackedDirty(repo);
   if (dirty) return { ok: false, reason: `the checkout has uncommitted changes, so the integration check cannot run:\n${dirty.slice(0, 300)}`, sha, base: baseTip };
-  const start = (() => { try { return git("symbolic-ref", "--quiet", "--short", "HEAD"); } catch { return git("rev-parse", "HEAD"); } })();
+  const start = currentBranch(repo) || git(repo, "rev-parse", "HEAD");
   // The commit the command runs on. A different HEAD, or a tracked change, afterwards is someone else's work.
   let own = "";
   const result = await (async () => {
-    git("checkout", "--quiet", "--detach", behind ? baseTip : sha);
-    own = git("rev-parse", "HEAD");
+    git(repo, "checkout", "--quiet", "--detach", behind ? baseTip : sha);
+    own = git(repo, "rev-parse", "HEAD");
     if (behind) {
       // A committed merge, so the command sees a clean tree whose HEAD holds both the goal and the current base.
-      try { git("-c", "user.email=factory@local", "-c", "user.name=Factory", "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-verify", "-m", `factory: integration check of ${sha.slice(0, 12)} on ${base}`, sha); }
+      try { git(repo, ...AS_FACTORY, "-c", "commit.gpgsign=false", "merge", "--no-ff", "--no-verify", "-m", `factory: integration check of ${sha.slice(0, 12)} on ${base}`, sha); }
       catch (e) {
-        const conflict = (() => { try { return git("diff", "--name-only", "--diff-filter=U") !== ""; } catch { return false; } })();
-        try { git("merge", "--abort"); } catch { /* nothing to abort */ }
-        own = git("rev-parse", "HEAD");
+        const conflict = (() => { try { return git(repo, "diff", "--name-only", "--diff-filter=U") !== ""; } catch { return false; } })();
+        try { git(repo, "merge", "--abort"); } catch { /* nothing to abort */ }
+        own = git(repo, "rev-parse", "HEAD");
         return { ok: false, reason: conflict ? `conflicts with the current ${base}` : `could not merge with the current ${base}: ${String(e.stderr || e.message).trim().slice(0, 300)}`, sha, base: baseTip };
       }
-      own = git("rev-parse", "HEAD");
+      own = git(repo, "rev-parse", "HEAD");
     }
     if (!command) return { ok: true, sha, base: baseTip, reason: "" };
     return { ...(await integrationTest({ cwd: repo, command, args })), sha, base: baseTip };
   })().catch((e) => ({ ok: false, reason: `the integration check could not run: ${String(e.stderr || e.message).trim().slice(0, 300)}`, sha, base: baseTip }));
   // Never reset or leave work that appeared during the check: a commit on the detached HEAD or an edited tracked file.
   try {
-    const head = git("rev-parse", "HEAD"), changed = git("status", "--porcelain", "--untracked-files=no");
+    const head = git(repo, "rev-parse", "HEAD"), changed = trackedDirty(repo);
     if (own && (head !== own || changed)) {
       return { ok: false, sha, base: baseTip, reason: `the checkout changed while the integration check ran (${head !== own ? `a commit ${head.slice(0, 8)} was made on its detached HEAD` : `tracked files were changed, by the command or by someone working in it:\n${changed.slice(0, 300)}\nIf integrationCommand rewrote them, use a form that only checks, such as a formatter's --check option`}); nothing was reset, and the checkout is left detached so no work is lost. Save that work, then run "git checkout ${start}"` };
     }
-    if (own) git("checkout", "--quiet", start);
+    if (own) git(repo, "checkout", "--quiet", start);
   } catch (e) { return { ok: false, sha, base: baseTip, reason: `the checkout could not be returned to ${start}: ${String(e.stderr || e.message).trim().slice(0, 300)}` }; }
   return result;
 }
@@ -126,10 +129,8 @@ export async function integrationTestAtCommit({ repo, sha, base = "", command, a
  * already in the goal or is the tip the integration check ran on. testedBase is "" when that is not known.
  */
 export async function recheckBeforeMerge({ repo, sha, base, testedBase = "", command, args = [] }) {
-  const git = (...a) => execFileSync("git", a, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const now = git("rev-parse", `refs/heads/${base}`);
-  const contained = (() => { try { git("merge-base", "--is-ancestor", now, sha); return true; } catch { return false; } })();
-  if (contained || now === testedBase) return { ok: true, rechecked: false, base: now, reason: "" };
+  const now = git(repo, "rev-parse", `refs/heads/${base}`);
+  if (now === testedBase || isAncestor(repo, now, sha)) return { ok: true, rechecked: false, base: now, reason: "" };
   const t = await integrationTestAtCommit({ repo, sha, base, command, args });
   return t.ok ? { ok: true, rechecked: true, base: String(t.base ?? now), reason: "" }
     : { ok: false, rechecked: true, base: now, reason: `${base} moved to ${now.slice(0, 8)} and the integration check failed on it (${t.reason})` };
