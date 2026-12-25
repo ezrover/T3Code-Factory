@@ -1,8 +1,11 @@
 // Scheduling and long-run rules (F-801..F-808). Pure functions with an injected clock.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { relative } from "node:path";
+import { databasePath, readRows, settingsPath } from "./cli.mjs";
+import { inScope } from "./files.mjs";
+import { git } from "./git.mjs";
+import { RUNTIME_MODES } from "./settings.mjs";
 
 /** Hash of a resolved template (stable key order, without bookkeeping fields), so approval follows the real content. */
 export function templateHashOf(template) {
@@ -12,7 +15,7 @@ export function templateHashOf(template) {
 /** Files changed on the base branch since the commit the approval was given at. */
 export function baseChangedSince(repo, approvedBase, baseBranch) {
   if (!approvedBase) return null;
-  try { return execFileSync("git", ["diff", "--no-renames", "--name-only", `${approvedBase}..${baseBranch}`], { cwd: repo, encoding: "utf8" }).split(String.fromCharCode(10)).map((x) => x.trim()).filter(Boolean); } catch { return null; }
+  try { return git(repo, "diff", "--no-renames", "--name-only", `${approvedBase}..${baseBranch}`).split("\n").map((x) => x.trim()).filter(Boolean); } catch { return null; }
 }
 
 const toMin = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
@@ -24,11 +27,6 @@ export function inWorkingWindow(settings, now) {
   return s <= e ? cur >= s && cur < e : cur >= s || cur < e;
 }
 
-/** Do two lists of paths share a file or folder? */
-export function overlaps(scopeA, scopeB) {
-  const n = (p) => p.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/?$/, "/");
-  return scopeA.some((a) => scopeB.some((b) => n(a).startsWith(n(b)) || n(b).startsWith(n(a))));
-}
 /** F-801: one goal at a time per project, so an automatic start is skipped while any goal is active there. Returns the reason, else "". */
 export function activeGoalReason(activeFactories, projectPath) {
   const hit = activeFactories.find((f) => f.projectPath === projectPath);
@@ -47,9 +45,7 @@ export function standingApprovalState(approval, { templateHash, baseChangedFiles
   const days = (now.getTime() - new Date(approval.approvedAt).getTime()) / 86400000;
   if (days > maxDays) return { valid: false, reason: `approval older than ${maxDays} days` };
   if (!Array.isArray(approval.scope)) return { valid: false, reason: "approval scope is not valid" };
-  const norm = (p) => String(p).replaceAll("\\", "/").replace(/^\.\//, "");
-  const scope = approval.scope.map(norm);
-  const out = baseChangedFiles.map(norm).filter((f) => !scope.some((s) => f === s || f.startsWith(s.endsWith("/") ? s : s + "/")));
+  const out = baseChangedFiles.filter((f) => !inScope(f, approval.scope));
   if (out.length) return { valid: false, reason: `base changed outside the approved scope: ${out.slice(0, 3).join(", ")}` };
   return { valid: true };
 }
@@ -60,40 +56,26 @@ export function standingApprovalState(approval, { templateHash, baseChangedFiles
  */
 export const approvalAfterInvalid = (current, judged) => (current !== judged ? current : undefined);
 
-/** F-806: a sleeping host is warned about, never blocked. */
-export const sleepWarning = (hostMayChangePowerState) => hostMayChangePowerState ? "Runs advance only while this computer is awake and T3 Code is running. Turn off sleep for long goals." : null;
-
-/** F-805b: quota recovery is conditional; say plainly when it is off. */
-export function recoveryAdvice({ recoverySettingOn, usageLimitFailure, resetKnown, threadEligible }) {
-  if (!recoverySettingOn) return { recovers: false, message: "Quota recovery is off, so a thread stopped by a usage limit will not resume by itself. Turn it on in T3 Code, or resume it yourself after the reset." };
-  if (!usageLimitFailure) return { recovers: false, message: "The stop was not a usage-limit failure; no automatic resume." };
-  if (!resetKnown) return { recovers: false, message: "No reset time is known; the Factory pauses at a gate." };
-  return threadEligible ? { recovers: true, message: "T3 Code will resume the thread at the reset time." } : { recovers: false, message: "The thread is not eligible for automatic resume." };
-}
-
-/** F-805b, F-806: what the plan gate says about long runs. Reads T3 Code's settings; never writes them. */
+/** F-805b, F-806: what the plan gate says about long runs: warnings, never a block. Reads T3 Code's settings; never writes them. */
 export function hostWarnings(settingsFile) {
-  let on = false;
-  try { on = JSON.parse(readFileSync(settingsFile, "utf8")).autoResumeLimitedThreads === true; } catch { on = false; }
-  const quota = on ? "" : `${recoveryAdvice({ recoverySettingOn: false }).message} `;
-  return `${quota}${sleepWarning(true)}`;
+  let resumes = false;
+  try { resumes = JSON.parse(readFileSync(settingsFile, "utf8")).autoResumeLimitedThreads === true; } catch { /* unreadable counts as off */ }
+  return [
+    !resumes && "Quota recovery is off, so a thread stopped by a usage limit will not resume by itself. Turn it on in T3 Code, or resume it yourself after the reset.",
+    "Runs advance only while this computer is awake and T3 Code is running. Turn off sleep for long goals.",
+  ].filter(Boolean).join(" ");
 }
 
 /** F-204: refuse before launch when the project's override would start agents above the approved mode. */
-const MODE_ORDER = ["approval-required", "auto-accept-edits", "auto", "full-access"];
 export function modeProblem(settingsFile, projectId, approved, launching = false) {
-  if (!MODE_ORDER.includes(approved)) return "The approved permission mode is unknown. Check the goal and project settings.";
+  if (!RUNTIME_MODES.includes(approved)) return "The approved permission mode is unknown. Check the goal and project settings.";
   let set;
   try { set = JSON.parse(readFileSync(settingsFile, "utf8")).projectSettingsOverrides?.[projectId]?.defaultRuntimeMode; }
   catch { return "Cannot verify the project permission mode. Check T3 Code settings.json and retry."; }
   if (!set && launching && approved !== "full-access") return `Set this project's default permission mode in T3 Code to ${approved} or lower before launching threads.`;
   if (!set) return null;
-  const setIdx = MODE_ORDER.indexOf(set), maxIdx = MODE_ORDER.indexOf(approved);
-  if (setIdx < 0 || (maxIdx >= 0 && setIdx > maxIdx)) {
-    const label = set === "full-access" ? "full access" : set;
-    return `T3 Code starts this project's threads at ${label} but the goal allows ${approved}. Change the project's permission mode, then start again.`;
-  }
-  return null;
+  if (RUNTIME_MODES.includes(set) && RUNTIME_MODES.indexOf(set) <= RUNTIME_MODES.indexOf(approved)) return null;
+  return `T3 Code starts this project's threads at ${set === "full-access" ? "full access" : set} but the goal allows ${approved}. Change the project's permission mode, then start again.`;
 }
 
 /** A gate can wait for days. Check the current override just before starting each thread. */
@@ -102,17 +84,13 @@ export function checkedLaunch(runCli, { home, projectId, projectPath, approved }
     if (args[0] === "thread" && args[1] === "start") {
       let id = projectId;
       if (projectPath || !id) {
-        const { DatabaseSync } = await import("node:sqlite");
-        const db = new DatabaseSync(join(home, "userdata", "statev2.sqlite"), { readOnly: true });
-        try {
-          const rows = db.prepare("select project_id, workspace_root from projection_projects where deleted_at is null").all();
-          const matches = rows.filter((r) => r.workspace_root && !relative(r.workspace_root, projectPath));
-          if (matches.length !== 1) throw new Error("Register this checkout as a single T3 Code project before launching a worker.");
-          if (id && id !== matches[0].project_id) throw new Error("The T3 project ID does not match this checkout. Check the registered project before launching.");
-          id = matches[0].project_id;
-        } finally { db.close(); }
+        const rows = await readRows(databasePath(home), "select project_id, workspace_root from projection_projects where deleted_at is null");
+        const matches = rows.filter((r) => r.workspace_root && !relative(r.workspace_root, projectPath));
+        if (matches.length !== 1) throw new Error("Register this checkout as a single T3 Code project before launching a worker.");
+        if (id && id !== matches[0].project_id) throw new Error("The T3 project ID does not match this checkout. Check the registered project before launching.");
+        id = matches[0].project_id;
       }
-      const problem = modeProblem(join(home, "userdata", "settings.json"), id, approved, true);
+      const problem = modeProblem(settingsPath(home), id, approved, true);
       if (problem) throw new Error(problem);
     }
     return runCli(args);

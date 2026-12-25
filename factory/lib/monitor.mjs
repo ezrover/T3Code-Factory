@@ -1,14 +1,15 @@
-// Hourly active-thread self-improvement monitor helpers. Plain Node, no Effect globals.
+// Active-thread self-improvement monitor helpers (F-913). Plain Node, no Effect globals.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ACTIVE, lastReply } from "./agents.mjs";
-import { goalIdFor, overlaps } from "./schedule.mjs";
+import { ACTIVE, replyIn } from "./agents.mjs";
+import { overlaps } from "./files.mjs";
 import { isFactoryOwnedThread } from "./quota.mjs";
+import { goalIdFor } from "./schedule.mjs";
+import { RUNTIME_MODES } from "./settings.mjs";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,30}$/;
 const FINGERPRINT = /^[a-z0-9][a-z0-9_-]{1,64}$/;
 const MODES = ["factory", "propose"];
-const RUNTIME_MODES = ["", "approval-required", "auto-accept-edits", "auto", "full-access"];
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const strList = (v, field, { nonEmpty = false } = {}) => {
   if (v === undefined) return [];
@@ -20,10 +21,13 @@ const strList = (v, field, { nonEmpty = false } = {}) => {
 const safeRelPath = (p) => typeof p === "string" && p.trim() !== "" && !/^([a-zA-Z]:|[\\/])/.test(p) && !p.split(/[\\/]/).includes("..");
 
 /** Prefix shared by monitor audit threads and queued Factory goals for one monitor name. */
-export const monitorGoalPrefix = (name) => `${`mon-${String(name).toLowerCase().replace(/[^a-z0-9-]+/g, "-")}`.slice(0, 27)}-`;
+export const monitorGoalPrefix = (name) => goalIdFor(`mon-${name}`, "");
 
 /** Format a monitor interval in minutes as a short human label (e.g. "6h", "1h", "90m"). */
 export const formatInterval = (minutes) => (minutes >= 60 && minutes % 60 === 0 ? `${minutes / 60}h` : `${minutes}m`);
+
+/** How often the monitor checks, as its texts say it: "hourly", or "every 6h". */
+const cadenceOf = ({ intervalMinutes = 60 }) => (intervalMinutes === 60 ? "hourly" : `every ${formatInterval(intervalMinutes)}`);
 
 /** True when enough time has elapsed since the previous monitor check (with small jitter tolerance). */
 export function isMonitorDue(prevState, { nowMs, intervalMinutes = 60, jitterMs = 60000 } = {}) {
@@ -66,33 +70,24 @@ export function parseMonitorConfig(raw) {
   const mode = raw.mode ?? "factory";
   if (!MODES.includes(mode)) throw new Error(`monitor ${name}: mode must be one of ${MODES.join(", ")}`);
   const runtimeMode = raw.runtimeMode ?? "";
-  if (!RUNTIME_MODES.includes(runtimeMode)) throw new Error(`monitor ${name}: invalid runtimeMode ${JSON.stringify(runtimeMode)}`);
+  if (runtimeMode !== "" && !RUNTIME_MODES.includes(runtimeMode)) throw new Error(`monitor ${name}: invalid runtimeMode ${JSON.stringify(runtimeMode)}`);
   if (raw.intervalMinutes !== undefined && raw.intervalHours !== undefined) {
     throw new Error(`monitor ${name}: set either intervalMinutes or intervalHours, not both`);
   }
-  let intervalMinutes = 60;
-  if (raw.intervalHours !== undefined) {
-    if (typeof raw.intervalHours !== "number" || !Number.isFinite(raw.intervalHours) || raw.intervalHours <= 0) {
-      throw new Error(`monitor ${name}: intervalHours must be > 0`);
-    }
-    intervalMinutes = Math.round(raw.intervalHours * 60);
-  } else if (raw.intervalMinutes !== undefined) {
-    if (typeof raw.intervalMinutes !== "number" || !Number.isFinite(raw.intervalMinutes) || raw.intervalMinutes <= 0) {
-      throw new Error(`monitor ${name}: intervalMinutes must be > 0`);
-    }
-    intervalMinutes = raw.intervalMinutes;
-  }
-  const lookbackMinutes = raw.lookbackMinutes ?? Math.max(intervalMinutes + 10, 70);
-  if (typeof lookbackMinutes !== "number" || !Number.isFinite(lookbackMinutes) || lookbackMinutes <= 0) throw new Error(`monitor ${name}: lookbackMinutes must be > 0`);
-  const auditTimeoutMinutes = raw.auditTimeoutMinutes ?? 25;
-  if (typeof auditTimeoutMinutes !== "number" || !Number.isFinite(auditTimeoutMinutes) || auditTimeoutMinutes <= 0) throw new Error(`monitor ${name}: auditTimeoutMinutes must be > 0`);
+  const minutes = (key, fallback) => {
+    const v = raw[key] ?? fallback;
+    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) throw new Error(`monitor ${name}: ${key} must be > 0`);
+    return v;
+  };
+  const intervalMinutes = raw.intervalHours === undefined ? minutes("intervalMinutes", 60) : Math.round(minutes("intervalHours") * 60);
+  const lookbackMinutes = minutes("lookbackMinutes", Math.max(intervalMinutes + 10, 70));
+  const auditTimeoutMinutes = minutes("auditTimeoutMinutes", 25);
   const enabled = raw.enabled ?? true;
   if (typeof enabled !== "boolean") throw new Error(`monitor ${name}: enabled must be true or false`);
   if (raw.modelOptions !== undefined && raw.options !== undefined) {
     throw new Error(`monitor ${name}: set either options or modelOptions, not both`);
   }
-  const rawOptions = raw.modelOptions !== undefined ? raw.modelOptions : raw.options;
-  const optionsField = raw.modelOptions !== undefined ? `${name}.modelOptions` : `${name}.options`;
+  const optionsKey = raw.modelOptions !== undefined ? "modelOptions" : "options";
   return {
     name,
     projectPath: raw.projectPath.trim(),
@@ -100,7 +95,7 @@ export function parseMonitorConfig(raw) {
     baseBranch: typeof raw.baseBranch === "string" && raw.baseBranch.trim() ? raw.baseBranch.trim() : "main",
     provider: raw.provider.trim(),
     model: raw.model.trim(),
-    modelOptions: strList(rawOptions, optionsField, { nonEmpty: true }),
+    modelOptions: strList(raw[optionsKey], `${name}.${optionsKey}`, { nonEmpty: true }),
     runtimeMode,
     skill: typeof raw.skill === "string" && raw.skill.trim() ? raw.skill.trim() : "self-improve",
     skillPath: typeof raw.skillPath === "string" ? raw.skillPath.trim() : "",
@@ -128,9 +123,6 @@ export function parseMonitorList(raw) {
     return m;
   });
 }
-
-/** True for any thread started by Factory or the monitor itself (prevents self-feedback loops). */
-export { isFactoryOwnedThread };
 
 /** Active monitor audit threads for one configured monitor name. */
 export function selectRunningMonitors(threads, name) {
@@ -212,15 +204,14 @@ export function renderCollectorCommand(cmd, vars) {
   return cmd.map((arg) => arg.replace(/\{(projectPath|inventoryFile|eventsFile|outDir)\}/g, (_, k) => String(vars[k] ?? "")));
 }
 
-/** Build the focused, read-only hourly audit prompt for one monitored project. */
+/** Build the focused, read-only audit prompt for one monitored project. */
 export function buildMonitorPrompt({ monitor, activeThreads, inventoryPath = "", eventsPath = "", collectorError = "", ledgerPath = "", knownFingerprints = [], windowStart, windowEnd, workDir }) {
   const threadLines = activeThreads.map((t) =>
     `- \`${t.threadId}\` | ${t.status}${t.settled ? " (settled)" : ""} | ${t.providerInstanceId}/${t.model} | items=${t.itemCount} | updated=${t.updatedAt} | ${t.title}`
   ).join("\n");
   const skipList = knownFingerprints.slice(-40).join(", ") || "none";
   const excluded = monitor.excludePaths.length ? monitor.excludePaths.join(", ") : "none";
-  const cadence = (monitor.intervalMinutes ?? 60) === 60 ? "hourly" : `scheduled (every ${formatInterval(monitor.intervalMinutes)})`;
-  return `You are running an automated ${cadence} active-thread self-improvement audit for project "${monitor.name}" (${monitor.projectPath}).
+  return `You are running an automated active-thread self-improvement audit (${cadenceOf(monitor)}) for project "${monitor.name}" (${monitor.projectPath}).
 
 WINDOW: ${windowStart} to ${windowEnd}
 
@@ -260,7 +251,6 @@ End your final reply with ONE fenced \`\`\`json block matching this exact shape:
 If there are no new verified findings, end with \`\`\`json\n{"findings":[]}\n\`\`\`.`;
 }
 
-/** Extract, validate, deduplicate, and scope-check findings from the audit agent's final reply. */
 /**
  * parseMonitorFindings without the throw: an audit reply with no findings block, or one that is not valid JSON, is
  * { ok: false, reason }, so one unreadable reply does not pause the whole monitor tick.
@@ -270,9 +260,9 @@ export function tryParseMonitorFindings(threadShowOutput, opts) {
   catch (e) { return { ok: false, reason: String(e?.message ?? e).slice(0, 200), findings: [], skippedDuplicates: [], skippedExcluded: [] }; }
 }
 
+/** Extract, validate, deduplicate, and scope-check findings from the audit agent's final reply. */
 export function parseMonitorFindings(threadShowOutput, { knownFingerprints = new Set(), excludePaths = [] } = {}) {
-  const reply = /\[(user|assistant)\]/.test(threadShowOutput) ? lastReply(threadShowOutput) : String(threadShowOutput ?? "");
-  const blocks = [...reply.matchAll(/```json\s*([\s\S]*?)```/gi)].map((m) => m[1]);
+  const blocks = [...replyIn(threadShowOutput).matchAll(/```json\s*([\s\S]*?)```/gi)].map((m) => m[1]);
   if (blocks.length === 0) throw new Error("monitor audit reply contained no JSON findings block");
   const parsed = JSON.parse(blocks.at(-1));
   if (!isObj(parsed) || !Array.isArray(parsed.findings)) throw new Error("monitor audit JSON must contain a findings array");
@@ -303,19 +293,18 @@ export function buildMonitorGoalPayload({ monitor, findings, nowMs = Date.now() 
   if (!findings.length) throw new Error("cannot build a Factory goal with zero findings");
   const goalId = goalIdFor(`mon-${monitor.name}`, nowMs);
   const allScope = [...new Set(findings.flatMap((f) => f.fileScope))];
-  const cadenceTitle = (monitor.intervalMinutes ?? 60) === 60 ? "Hourly" : `Scheduled (${formatInterval(monitor.intervalMinutes)})`;
   const payload = {
     projectPath: monitor.projectPath,
     projectId: monitor.projectId,
     goalId,
-    goal: `${cadenceTitle} self-improvement (${monitor.name}): ${findings.map((f) => f.title).join("; ").slice(0, 220)}`,
+    goal: `Monitor self-improvement (${monitor.name}): ${findings.map((f) => f.title).join("; ").slice(0, 220)}`,
     criteria: findings.map((f) => f.criterion),
     baseBranch: monitor.baseBranch,
     fileScope: allScope,
     packages: findings.map((f, i) => ({
       id: `pkg-fix-${i + 1}`,
       title: f.title,
-      message: `${f.message}\n\nEvidence from hourly active-thread monitor (${f.fingerprint}):\n${f.summary}`,
+      message: `${f.message}\n\nEvidence from the active-thread monitor (${f.fingerprint}):\n${f.summary}`,
       criterion: `AC-${i + 1}`,
       fileScope: f.fileScope,
       checks: f.checks,
@@ -333,7 +322,7 @@ export function buildMonitorGoalPayload({ monitor, findings, nowMs = Date.now() 
 /** Format a human-readable Markdown proposal file for audit records and propose-only mode. */
 export function formatProposalsMarkdown({ monitor, activeThreads, findings, nowIso }) {
   const lines = [
-    `# Hourly Self-Improvement Proposals (${monitor.name})`,
+    `# Self-Improvement Proposals (${monitor.name}, ${cadenceOf(monitor)})`,
     ``,
     `- Checked at: ${nowIso}`,
     `- Project: ${monitor.projectPath}`,

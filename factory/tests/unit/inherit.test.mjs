@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inheritFrom, withProjectMode } from "../../lib/inherit.mjs";
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inheritFrom, setProjectMode, withProjectMode } from "../../lib/inherit.mjs";
 import { verifierPrompt } from "../../lib/verifyflow.mjs";
 
 test("agents take the starting thread's provider, model and access level", () => {
@@ -11,6 +14,16 @@ test("agents take the starting thread's provider, model and access level", () =>
 test("setting a project's mode keeps every other setting", () => {
   const s = { keep: 1, projectSettingsOverrides: { p: { x: 2 }, q: { y: 3 } } };
   assert.deepEqual(withProjectMode(s, "p", "auto"), { keep: 1, projectSettingsOverrides: { p: { x: 2, defaultRuntimeMode: "auto" }, q: { y: 3 } } });
+});
+test("writing T3 Code's settings keeps the file's permissions and leaves no temporary file", { skip: process.platform === "win32" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "fac-set-")), file = join(dir, "settings.json");
+  for (const mode of [0o600, 0o640]) {
+    writeFileSync(file, '{"keep":1}'); chmodSync(file, mode);
+    setProjectMode(file, "p", "auto");
+    assert.equal(statSync(file).mode & 0o777, mode);
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { keep: 1, projectSettingsOverrides: { p: { defaultRuntimeMode: "auto" } } });
+  }
+  assert.deepEqual(readdirSync(dir), ["settings.json"]);
 });
 test("a verifier is told the goal, every criterion and the task, and may not pass what it did not check", () => {
   const p = verifierPrompt({ goal: "g1", goalText: "Add clamp", criteria: ["clamps low", "clamps high"], task: "write clamp()", criterion: "AC-1", role: "diff-audit", candidateCommit: "abc" });
@@ -51,7 +64,7 @@ test("agents run at the starting thread's effort, on authors and verifiers alike
     if (args[1] === "list") return JSON.stringify(started.map((a, i) => ({ threadId: `t${i}`, title: a[a.indexOf("--title") + 1], runtimeMode: "auto", status: "completed" })));
     return "VERDICT: pass";
   };
-  await runVerifiers({ runCli, goal: "g", pkg: "pkg-1", attempt: 1, roles: ["diff-audit"], criterion: "AC-1", candidateCommit: "c", branch: "b", authorThread: "author", provider: "p", model: "m", modelOptions: ["effort=low"] });
+  await runVerifiers({ runCli, goal: "g", pkg: "pkg-1", attempt: 1, roles: ["diff-audit"], criterion: "AC-1", candidateCommit: "c", authorThread: "author", provider: "p", model: "m", modelOptions: ["effort=low"] });
   assert.equal(started[0][started[0].indexOf("--option") + 1], "effort=low");
 });
 

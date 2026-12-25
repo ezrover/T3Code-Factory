@@ -1,4 +1,7 @@
 // Strict settings reader (F-103). Plain Node: no Effect globals, so it also runs outside T3 Code.
+/** T3 Code's permission modes, from least to most access. */
+export const RUNTIME_MODES = ["approval-required", "auto-accept-edits", "auto", "full-access"];
+
 export const DEFAULTS = Object.freeze({
   schemaVersion: 1,
   factoryFolder: "factory",
@@ -34,117 +37,78 @@ export class SettingsError extends Error {
   }
 }
 
-const MODES = ["approval-required", "auto-accept-edits", "auto"];
-const CROSS = ["prefer", "require", "off"];
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isText = (v) => typeof v === "string";
+const integer = (lo, hi) => [(v) => Number.isInteger(v) && v >= lo && v <= hi, `must be an integer from ${lo} to ${hi}`];
+const oneOf = (...names) => [(v) => names.includes(v), `must be one of ${names.join(", ")}`];
+const positive = [(v) => typeof v === "number" && Number.isFinite(v) && v > 0, "must be a number above 0"];
+const flag = [(v) => typeof v === "boolean", "must be true or false"];
+const text = [isText, "must be text"];
+const list = [(v) => Array.isArray(v) && v.every(isText), "must be a list of text values"];
+const time = [(v) => isText(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "must be a time like 22:00"];
+const choice = { provider: text, model: text, options: list };
 
-const intIn = (file, field, v, lo, hi) => {
-  if (!Number.isInteger(v) || v < lo || v > hi) throw new SettingsError(file, field, `must be an integer from ${lo} to ${hi}`);
-  return v;
-};
-const posNum = (file, field, v) => {
-  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) throw new SettingsError(file, field, "must be a number above 0");
-  return v;
-};
-const section = (file, root, key) => {
-  const v = root[key];
-  if (v === undefined) return {};
-  if (!isObj(v)) throw new SettingsError(file, key, "must be an object");
-  return v;
+/** What each setting must be. A setting without a rule is kept and has no effect. */
+const RULES = {
+  agents: { permissionMode: oneOf(...RUNTIME_MODES.filter((m) => m !== "full-access")), ...choice },
+  verifiers: choice,
+  improvement: { enabled: flag, testCommand: list },
+  limits: {
+    packageTimeoutMinutes: positive, reminderMinutes: positive, acceptCycles: integer(1, 10), approvalDays: integer(1, 365),
+    quotaReservePercent: integer(0, 90), quotaMaxAgeMinutes: positive, ownerIdleMinutes: integer(0, 1440),
+  },
+  merge: { intoBase: flag, removeBranches: flag },
+  gates: { approvalThread: flag },
+  quality: { cleanup: flag, adversary: flag, planners: integer(1, 3) },
+  workingWindow: { enabled: flag, start: time, end: time },
+  verification: { maxRounds: integer(1, 10), swarmLanes: integer(2, 3), crossFamily: oneOf("prefer", "require", "off") },
+  evidence: { maxFileMB: positive, maxGoalMB: positive },
+  harness: { agentsRepoPath: text },
 };
 
 /** Parse settings JSON text. Strict JSON, defaults filled in, unknown keys kept. */
-export function parseSettings(text, file = ".factory.json") {
+export function parseSettings(source, file = ".factory.json") {
+  const refuse = (field, reason) => { throw new SettingsError(file, field, reason); };
+  const objectAt = (field, v) => (v === undefined ? {} : isObj(v) ? v : refuse(field, "must be an object"));
+  const check = (field, values, rules) => { for (const [key, [ok, reason]] of Object.entries(rules)) if (!ok(values[key])) refuse(`${field}.${key}`, reason); };
   let raw;
-  try { raw = JSON.parse(text); } catch (e) { throw new SettingsError(file, "(file)", `not valid JSON (${e.message})`); }
-  if (!isObj(raw)) throw new SettingsError(file, "(file)", "must be a JSON object");
-  const out = structuredClone(raw);
-  if (raw.schemaVersion !== undefined && raw.schemaVersion !== 1) throw new SettingsError(file, "schemaVersion", "must be 1");
-  out.schemaVersion = 1;
-  if (raw.factoryFolder !== undefined) {
-    const f = raw.factoryFolder;
-    if (typeof f !== "string" || f === "" || /^([a-zA-Z]:|[\\/])/.test(f) || f.split(/[\\/]/).includes("..")) {
-      throw new SettingsError(file, "factoryFolder", "must be a relative folder name inside the repository");
-    }
+  try { raw = JSON.parse(source); } catch (e) { refuse("(file)", `not valid JSON (${e.message})`); }
+  if (!isObj(raw)) refuse("(file)", "must be a JSON object");
+
+  const out = { schemaVersion: DEFAULTS.schemaVersion, factoryFolder: DEFAULTS.factoryFolder, ...raw };
+  if (out.schemaVersion !== 1) refuse("schemaVersion", "must be 1");
+  const folder = out.factoryFolder;
+  if (!isText(folder) || folder === "" || /^([a-zA-Z]:|[\\/])/.test(folder) || folder.split(/[\\/]/).includes("..")) refuse("factoryFolder", "must be a relative folder name inside the repository");
+
+  if (raw.agents?.permissionMode === "full-access") refuse("agents.permissionMode", "full-access is not accepted (ADR-09)");
+  for (const [name, rules] of Object.entries(RULES)) {
+    out[name] = { ...structuredClone(DEFAULTS[name]), ...objectAt(name, raw[name]) };
+    check(name, out[name], rules);
   }
-  out.factoryFolder = raw.factoryFolder ?? DEFAULTS.factoryFolder;
 
-  const agents = section(file, raw, "agents");
-  const mode = agents.permissionMode ?? DEFAULTS.agents.permissionMode;
-  if (mode === "full-access") throw new SettingsError(file, "agents.permissionMode", "full-access is not accepted (ADR-09)");
-  if (!MODES.includes(mode)) throw new SettingsError(file, "agents.permissionMode", `must be one of ${MODES.join(", ")}`);
-  out.agents = { ...agents, permissionMode: mode };
-
-
-  const win = section(file, raw, "workingWindow");
-  const w = { ...DEFAULTS.workingWindow, ...win };
-  if (typeof w.enabled !== "boolean") throw new SettingsError(file, "workingWindow.enabled", "must be true or false");
-  for (const k of ["start", "end"]) if (typeof w[k] !== "string" || !TIME.test(w[k])) throw new SettingsError(file, `workingWindow.${k}`, "must be a time like 22:00");
-  out.workingWindow = w;
-
-  const ver = { ...DEFAULTS.verification, ...section(file, raw, "verification") };
-  intIn(file, "verification.maxRounds", ver.maxRounds, 1, 10);
-  intIn(file, "verification.swarmLanes", ver.swarmLanes, 2, 3);
-  if (!CROSS.includes(ver.crossFamily)) throw new SettingsError(file, "verification.crossFamily", `must be one of ${CROSS.join(", ")}`);
-  out.verification = ver;
-
-  const ev = { ...DEFAULTS.evidence, ...section(file, raw, "evidence") };
-  posNum(file, "evidence.maxFileMB", ev.maxFileMB); posNum(file, "evidence.maxGoalMB", ev.maxGoalMB);
-  out.evidence = ev;
-
-  const hr = { ...DEFAULTS.harness, ...section(file, raw, "harness") };
-  if (typeof hr.agentsRepoPath !== "string") throw new SettingsError(file, "harness.agentsRepoPath", "must be text");
-  out.harness = hr;
-
-  const str = (field, v) => { if (typeof v !== "string") throw new SettingsError(file, field, "must be text"); };
-  const list = (field, v) => { if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) throw new SettingsError(file, field, "must be a list of text values"); };
-  const flag = (field, v) => { if (typeof v !== "boolean") throw new SettingsError(file, field, "must be true or false"); };
-  const choice = (field, v) => { str(`${field}.provider`, v.provider); str(`${field}.model`, v.model); list(`${field}.options`, v.options); return v; };
-  out.agents = choice("agents", { ...DEFAULTS.agents, ...out.agents });
-  out.verifiers = choice("verifiers", { ...DEFAULTS.verifiers, ...section(file, raw, "verifiers") });
-
-  const imp = { ...DEFAULTS.improvement, ...section(file, raw, "improvement") };
-  flag("improvement.enabled", imp.enabled);
-  list("improvement.testCommand", imp.testCommand);
-  if (imp.testCommand.length === 0) throw new SettingsError(file, "improvement.testCommand", "must name a command");
-  imp.reviewers = { ...DEFAULTS.improvement.reviewers, ...section(file, imp, "reviewers") };
-  for (const [name, r] of Object.entries(imp.reviewers)) {
-    if (!isObj(r)) throw new SettingsError(file, `improvement.reviewers.${name}`, "must be an object");
-    imp.reviewers[name] = choice(`improvement.reviewers.${name}`, { options: [], ...r });
+  const { improvement, merge } = out;
+  if (!improvement.testCommand.length) refuse("improvement.testCommand", "must name a command");
+  improvement.reviewers = { ...structuredClone(DEFAULTS.improvement.reviewers), ...objectAt("improvement.reviewers", raw.improvement?.reviewers) };
+  for (const [name, given] of Object.entries(improvement.reviewers)) {
+    const field = `improvement.reviewers.${name}`;
+    if (!isObj(given)) refuse(field, "must be an object");
+    improvement.reviewers[name] = { options: [], ...given };
+    check(field, improvement.reviewers[name], choice);
   }
-  out.improvement = imp;
-
-  const lim = { ...DEFAULTS.limits, ...section(file, raw, "limits") };
-  posNum(file, "limits.packageTimeoutMinutes", lim.packageTimeoutMinutes);
-  posNum(file, "limits.reminderMinutes", lim.reminderMinutes);
-  intIn(file, "limits.acceptCycles", lim.acceptCycles, 1, 10);
-  intIn(file, "limits.approvalDays", lim.approvalDays, 1, 365);
-  intIn(file, "limits.quotaReservePercent", lim.quotaReservePercent, 0, 90);
-  posNum(file, "limits.quotaMaxAgeMinutes", lim.quotaMaxAgeMinutes);
-  intIn(file, "limits.ownerIdleMinutes", lim.ownerIdleMinutes, 0, 1440);
-  out.limits = lim;
-
-  const mg = { ...DEFAULTS.merge, ...section(file, raw, "merge") };
-  flag("merge.intoBase", mg.intoBase); flag("merge.removeBranches", mg.removeBranches);
   // The Factory works on one branch, in place, with no worktrees. The old switches are refused rather than ignored.
-  if (mg.singleBranch !== undefined && mg.singleBranch !== true) throw new SettingsError(file, "merge.singleBranch", "the Factory always works on a single branch; remove this setting");
-  if (mg.removeWorktrees !== undefined) throw new SettingsError(file, "merge.removeWorktrees", "the Factory never creates worktrees; remove this setting");
-  delete mg.singleBranch;
-  out.merge = mg;
-
-  const gt = { ...DEFAULTS.gates, ...section(file, raw, "gates") };
-  flag("gates.approvalThread", gt.approvalThread);
-  out.gates = gt;
-
-  const q = { ...DEFAULTS.quality, ...section(file, raw, "quality") };
-  flag("quality.cleanup", q.cleanup); flag("quality.adversary", q.adversary);
-  intIn(file, "quality.planners", q.planners, 1, 3);
-  out.quality = q;
+  if (merge.singleBranch !== undefined && merge.singleBranch !== true) refuse("merge.singleBranch", "the Factory always works on a single branch; remove this setting");
+  if (merge.removeWorktrees !== undefined) refuse("merge.removeWorktrees", "the Factory never creates worktrees; remove this setting");
+  delete merge.singleBranch;
   return out;
 }
 
 /** Which model and effort an agent runs: the project's setting where given, else what started the goal. */
+export const agentChoice = (configured, started) => ({
+  provider: configured.provider || started.provider,
+  model: configured.model || started.model,
+  modelOptions: configured.options.length ? [...configured.options] : [...(started.modelOptions ?? [])],
+});
+
 /**
  * The verifiers' model. With verification.crossFamily "prefer" or "require" and no verifiers.provider configured,
  * the reviewer configured for the authors' provider verifies. "require" refuses a same-provider result.
@@ -152,14 +116,10 @@ export function parseSettings(text, file = ".factory.json") {
 export function chooseVerifier(settings, author) {
   const mode = settings.verification.crossFamily;
   const other = settings.improvement.reviewers[author.provider];
-  const chosen = mode !== "off" && !settings.verifiers.provider && other ? { provider: other.provider, model: other.model, modelOptions: [...other.options] } : agentChoice(settings.verifiers, author);
+  // The other family's model and options are its own: the author's would not fit its provider.
+  const chosen = mode !== "off" && !settings.verifiers.provider && other
+    ? { provider: other.provider, model: other.model, modelOptions: [...other.options] }
+    : agentChoice(settings.verifiers, author);
   if (mode === "require" && chosen.provider === author.provider) throw new Error(`verification.crossFamily is "require" but the verifiers would use the authors' provider ${author.provider}; set verifiers.provider`);
   return chosen;
 }
-
-export const agentChoice = (configured, started) => ({
-  provider: configured.provider || started.provider,
-  model: configured.model || started.model,
-  modelOptions: configured.options.length ? [...configured.options] : [...(started.modelOptions ?? [])],
-});
-

@@ -53,9 +53,11 @@ test("finding 3: the integration command runs in a clean checkout of the given c
   assert.equal(readFileSync(join(d, "t.js"), "utf8"), "process.exit(0)");
 });
 test("a withdrawn acceptance question is neither Accept nor Reject", async () => {
-  assert.equal(acceptanceOutcome(undefined), "withdrawn");
-  assert.equal(acceptanceOutcome("Accept"), "accept");
-  assert.equal(acceptanceOutcome("Reject"), "reject");
+  assert.equal(acceptanceOutcome(undefined, { cycle: 1, rebuilds: 3 }), "withdrawn");
+  assert.equal(acceptanceOutcome("Accept", { cycle: 4, rebuilds: 3 }), "accept");
+  // limits.acceptCycles is how many times a rejected result is rebuilt: the first build and then three more.
+  assert.deepEqual([1, 2, 3, 4].map((cycle) => acceptanceOutcome("Reject", { cycle, rebuilds: 3 })), ["rebuild", "rebuild", "rebuild", "stop"]);
+  assert.equal(acceptanceOutcome("Reject", { cycle: 1, rebuilds: 1 }), "rebuild");
 });
 
 test("F-409: the final check runs on the goal merged into the base branch as it is now", async () => {

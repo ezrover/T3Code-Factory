@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostWarnings } from "../../lib/schedule.mjs";
-import { assertOneBranchState, git } from "../../lib/git.mjs";
+import { assertSingleBranch, git } from "../../lib/git.mjs";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "fac-w-"));
 
@@ -26,13 +26,13 @@ test("F-107: the Factory refuses to create or change a worktree, and reports any
   assert.throws(() => git(repo, "worktree", "add", join(tmp(), "w"), "-b", "factory/g/pkg-1"), /never creates or changes a worktree/);
   assert.throws(() => git(repo, "worktree", "remove", "--force", join(tmp(), "w")), /never creates or changes a worktree/);
   assert.equal(git(repo, "branch", "--list", "factory/*"), "", "the refused call made no branch");
-  assertOneBranchState(repo);
+  assertSingleBranch(repo, "");
   // Recorded porcelain format including a detached checkout without a Factory name.
   const listing = (cwd, ...args) => {
     assert.deepEqual(args, ["worktree", "list", "--porcelain"]);
     return `worktree ${cwd}\nbranch refs/heads/main\n\nworktree /example/other\ndetached\n`;
   };
-  assert.throws(() => assertOneBranchState(repo, listing), /a worktree exists/);
+  assert.throws(() => assertSingleBranch(repo, "", listing), /a worktree exists/);
 });
 
 test("F-603, F-605: the proposal command writes in the goal folder and refuses the harness repository", () => {

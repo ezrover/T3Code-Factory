@@ -1,6 +1,6 @@
-import { reserve } from "./operations.mjs";
 // GitHub issue intake (F-811). Plain Node. `gh` is injected: gh(args) runs the gh CLI and returns stdout.
 // An issue becomes a goal only when an allowed instructor applied the ready label; the goal still waits at gate-plan.
+import { reserve } from "./operations.mjs";
 import { goalIdFor } from "./schedule.mjs";
 
 export const READY = "factory:ready";
@@ -100,8 +100,8 @@ const READY_QUERY = "query($o:String!,$n:String!,$l:String!){repository(owner:$o
 const EVENT = { LabeledEvent: "labeled", UnlabeledEvent: "unlabeled", RenamedTitleEvent: "renamed" };
 
 /**
- * The 50 oldest open issues carrying `label` (`more`: others wait behind them), oldest first, each with when its text was last edited and its label and rename
- * history (oldest first, the latest 100 such events), in one GraphQL call for the repository. An unreadable answer, or
+ * The 50 oldest open issues carrying `label` (`more`: others wait behind them), oldest first, each with when its text
+ * was last edited and its label and rename history (oldest first, the latest 100 such events), in one GraphQL call. An unreadable answer, or
  * one carrying errors, throws: a partial answer may be missing the very edit that should refuse an issue.
  */
 export async function readyIssues(gh, repo, label) {
@@ -116,6 +116,21 @@ export async function readyIssues(gh, repo, label) {
 }
 
 /**
+ * The instructor's approval of an issue: when they labelled it (`at`), or why there is none (`problem`). They approved
+ * the title and text they saw, so a later change needs a new label.
+ */
+function approvalOf(issue, cfg) {
+  const { who, at, index } = labelledBy(issue.events, cfg.label);
+  if (!who || !cfg.instructors.includes(who)) return { problem: `${cfg.label} applied by ${who ?? "nobody"}, who is not an instructor` };
+  // Without the label's time there is no way to tell what text the instructor approved.
+  if (!Number.isFinite(Date.parse(at))) return { problem: `GitHub gave no time for ${who}'s label; label it again` };
+  // Events come oldest first, so a rename listed after the label came after it, even in the same second.
+  const renamed = issue.events.slice(index + 1).some((ev) => ev?.event === "renamed");
+  if (renamed || (issue.lastEditedAt && !(Date.parse(issue.lastEditedAt) <= Date.parse(at)))) return { problem: `changed after ${who} labelled it; label it again to approve the new text` };
+  return { at, problem: "" };
+}
+
+/**
  * Pick the oldest open issue with the ready label that an instructor labelled, and whose title and text were not
  * changed since. Read-only. Returns { payload, issue, labelAt } or { payload: null, note }.
  */
@@ -123,14 +138,8 @@ export async function pickIssue({ cfg, gh, nowMs }) {
   const { issues, more } = await readyIssues(gh, cfg.repo, cfg.label);
   const skipped = [];
   for (const issue of [...issues].sort((a, b) => a.number - b.number)) {
-    const { who, at, index } = labelledBy(issue.events, cfg.label);
-    if (!who || !cfg.instructors.includes(who)) { skipped.push(`#${issue.number} (${cfg.label} applied by ${who ?? "nobody"}, who is not an instructor)`); continue; }
-    // Without the label's time there is no way to tell what text the instructor approved.
-    if (!Number.isFinite(Date.parse(at))) { skipped.push(`#${issue.number} (GitHub gave no time for ${who}'s label; label it again)`); continue; }
-    // The instructor approved the title and text they saw. A later change is not approved: relabel to approve it.
-    // Events come oldest first, so a rename listed after the label came after it, even in the same second.
-    const renamed = issue.events.slice(index + 1).some((ev) => ev?.event === "renamed");
-    if (renamed || (issue.lastEditedAt && !(Date.parse(issue.lastEditedAt) <= Date.parse(at)))) { skipped.push(`#${issue.number} (changed after ${who} labelled it; label it again to approve the new text)`); continue; }
+    const { at, problem } = approvalOf(issue, cfg);
+    if (problem) { skipped.push(`#${issue.number} (${problem})`); continue; }
     return { payload: issueGoalPayload({ cfg, issue, nowMs }), issue: issue.number, labelAt: at };
   }
   return { payload: null, issue: 0, labelAt: "", note: issues.length ? `${more ? `the ${issues.length} oldest issues labelled ${cfg.label} cannot be taken and newer ones wait behind them; relabel or close some. ` : ""}no issue to take: ${skipped.join(", ")}` : `no open issue labelled ${cfg.label}` };
@@ -149,13 +158,8 @@ export async function claimIssue({ cfg, gh, issue, goalId, claimant, since = "",
   if (!trusted.includes(viewer)) return { won: false, winner: null, note: `gh is signed in as ${viewer || "nobody"}, who is not an instructor or claimant, so its claim would not count` };
   const checkReady = async () => {
     if (!journal || !since) return;
-    const item = (await readyIssues(gh, cfg.repo, cfg.label)).issues.find(i => i.number === issue);
-    const latest = item && labelledBy(item.events, cfg.label);
-    if (!latest || latest.at !== since || !cfg.instructors.includes(latest.who) ||
-        item.events.slice(latest.index + 1).some(e => e.event === "renamed") ||
-        (item.lastEditedAt && !(Date.parse(item.lastEditedAt) <= Date.parse(since)))) {
-      throw new Error("The issue or its approval changed. Check the current issue before claiming it.");
-    }
+    const item = (await readyIssues(gh, cfg.repo, cfg.label)).issues.find((i) => i.number === issue);
+    if (!item || approvalOf(item, cfg).at !== since) throw new Error("The issue or its approval changed. Check the current issue before claiming it.");
   };
   const comments = () => allPages(gh, `repos/${cfg.repo}/issues/${issue}/comments?per_page=100`);
   const winnerNow = async () => claimWinner(await comments(), { since, trusted });

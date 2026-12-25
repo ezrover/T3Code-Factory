@@ -3,7 +3,7 @@
 // Usage: node factory/approve.mjs <template> [--t3 <t3 binary or t3.mjs>] [--base-dir <T3 home>]
 import { execFileSync } from "node:child_process";
 import { resolveTemplate, templateHashOf } from "./lib/schedule.mjs";
-import { readSettingsFromDefaultBranch } from "./lib/git.mjs";
+import { git, readSettingsFromDefaultBranch } from "./lib/git.mjs";
 import { resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
 
 try {
@@ -19,7 +19,7 @@ try {
   if (typeof value === "string") value = JSON.parse(value);
   const template = resolveTemplate({ kind: "approve", template: name }, { [name]: value });
   if (!Array.isArray(template.fileScope) || template.fileScope.length === 0) throw new Error("the template needs a fileScope before it can be approved");
-  const approvedBase = execFileSync("git", ["rev-parse", "--verify", template.baseBranch], { cwd: template.projectPath, encoding: "utf8" }).trim();
+  const approvedBase = git(template.projectPath, "rev-parse", "--verify", template.baseBranch);
   const { approvalDays } = readSettingsFromDefaultBranch(template.projectPath).limits;
   const approval = { templateHash: templateHashOf(template), approvedAt: new Date().toISOString(), approvedBase, scope: template.fileScope };
   cli("workflow", "store", "set", `factory/approvals/${name}`, JSON.stringify(JSON.stringify(approval)));

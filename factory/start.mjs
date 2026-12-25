@@ -3,14 +3,13 @@
 // Usage: node factory/start.mjs <input.json> --thread <thread id> [--t3 <binary>] [--base-dir <T3 home>]
 // It sets the project's agent mode in T3 Code's settings.json, which is the only way the CLI chooses a mode.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { workflowsOffMessage } from "./install.mjs";
-import { t3Home } from "./lib/quota.mjs";
 import { checkGoal } from "./lib/pipeline.mjs";
 import { uncommittedSettingsWarning } from "./lib/git.mjs";
-import { inheritFrom, modelOptionsOf, withProjectMode, storedThread } from "./lib/inherit.mjs";
-import { resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
+import { inheritFrom, modelOptionsOf, setProjectMode, storedThread } from "./lib/inherit.mjs";
+import { databasePath, options, reportFailure, resolveT3, settingsPath, t3Command, t3Home } from "./lib/cli.mjs";
 
 try {
   const [file, ...rest] = process.argv.slice(2);
@@ -35,12 +34,9 @@ try {
   if (warn) console.warn(`Warning: ${warn}`);
   const rows = JSON.parse(cli(["thread", "list", "--project", ".", "--json"], input.projectPath));
   // The starting thread may belong to another project.
-  if (!rows.some((r) => r.threadId === thread)) { const other = await storedThread(join(home, "userdata", "statev2.sqlite"), thread); if (other) rows.push(other); }
-  const payload = { ...input, parentThread: thread, parentTitle: rows.find((r) => r.threadId === thread)?.title, ...inheritFrom(rows, thread), modelOptions: await modelOptionsOf(join(home, "userdata", "statev2.sqlite"), thread) };
-  const settings = join(home, "userdata", "settings.json");
-  const temp = `${settings}.factory-${process.pid}.tmp`;
-  writeFileSync(temp, JSON.stringify(withProjectMode(JSON.parse(readFileSync(settings, "utf8")), input.projectId, payload.runtimeMode), null, 2), { flag: "wx", mode: 0o600 });
-  renameSync(temp, settings);
+  if (!rows.some((r) => r.threadId === thread)) { const other = await storedThread(databasePath(home), thread); if (other) rows.push(other); }
+  const payload = { ...input, parentThread: thread, parentTitle: rows.find((r) => r.threadId === thread)?.title, ...inheritFrom(rows, thread), modelOptions: await modelOptionsOf(databasePath(home), thread) };
+  setProjectMode(settingsPath(home), input.projectId, payload.runtimeMode);
   console.log(`Agents will use ${payload.provider}/${payload.model} at ${payload.runtimeMode}, ${payload.modelOptions.join(", ") || "no model options"}.`);
   console.log(`Run log: <records folder>/${payload.goalId}/run-<run id>.log in ${input.projectPath}`);
   console.log(cli(["workflow", "start", "factory", "--input", JSON.stringify(payload), "--key", payload.goalId], input.projectPath).trim());

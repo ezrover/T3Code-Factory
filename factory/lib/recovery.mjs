@@ -1,9 +1,7 @@
 import { redact } from "./evidence.mjs";
 
-export function safeMessage(value) {
-  return redact(String(value ?? "").replace(/https?:\/\/[^\s/@]+@/gi, "https://[REDACTED]@")
-    .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]").replace(/\s+/g, " ")).text.slice(0, 320);
-}
+/** One line of a message, without secrets and short enough to show. */
+export const safeMessage = (value) => redact(String(value ?? "")).text.replace(/\s+/g, " ").slice(0, 320);
 
 export function failure({ step, operation, outcome = "unknown", message, last = "Unknown" }) {
   const actions = {

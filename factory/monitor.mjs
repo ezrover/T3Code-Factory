@@ -7,12 +7,10 @@
 //   node factory/monitor.mjs enable|disable <name> [--t3 <bin>] [--base-dir <dir>]
 //   node factory/monitor.mjs run-now [--t3 <bin>] [--base-dir <dir>]
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { withProjectMode } from "./lib/inherit.mjs";
+import { existsSync, readFileSync } from "node:fs";
+import { setProjectMode } from "./lib/inherit.mjs";
 import { formatInterval, monitorRuntimeNotice, parseMonitorConfig, parseMonitorList } from "./lib/monitor.mjs";
-import { resolveT3, t3Command, options, reportFailure } from "./lib/cli.mjs";
+import { options, reportFailure, resolveT3, settingsPath, t3Command } from "./lib/cli.mjs";
 
 try {
   const [cmd, arg, ...rest] = process.argv.slice(2);
@@ -21,8 +19,7 @@ try {
   const applyMode = tail.includes("--apply-mode");
   const t3 = resolveT3(opt("--t3", "t3"));
   const base = opt("--base-dir");
-  const t3Home = base ?? process.env.T3CODE_HOME ?? join(homedir(), ".t3");
-  const settingsFile = join(t3Home, "userdata", "settings.json");
+  const settingsFile = settingsPath(base);
   const cli = (...args) => execFileSync(...t3Command(t3, args, base), { encoding: "utf8" });
 
   function loadMonitors() {
@@ -47,10 +44,7 @@ try {
     if (applyMode) {
       if (!entry.runtimeMode) throw new Error("--apply-mode requires runtimeMode in the monitor config");
       if (!existsSync(settingsFile)) throw new Error(`T3 settings file not found at ${settingsFile}`);
-      const t3Settings = JSON.parse(readFileSync(settingsFile, "utf8"));
-      const temp = `${settingsFile}.factory-${process.pid}.tmp`;
-      writeFileSync(temp, JSON.stringify(withProjectMode(t3Settings, entry.projectId, entry.runtimeMode), null, 2) + "\n", { flag: "wx" });
-      renameSync(temp, settingsFile);
+      setProjectMode(settingsFile, entry.projectId, entry.runtimeMode);
     }
 
     cur.push(entry);

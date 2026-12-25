@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, existsSync, readFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { git, defaultBranch, readSettingsFromDefaultBranch, uncommittedSettingsWarning, createGoalBranch, pinGoalRef, removeGoalBranches, removeGoalRefs, factoryBranches, enterBranch, leaveFactoryBranch, currentBranch, excludeGoalRecords, restoreGoalBranch, readGoalRecords, writeGoalRecord } from "../../lib/git.mjs";
+import { git, defaultBranch, readSettingsFromDefaultBranch, uncommittedSettingsWarning, ensureGoalBranch, pinGoalRef, removeGoalBranches, removeGoalRefs, factoryBranches, enterBranch, leaveFactoryBranch, currentBranch, excludeGoalRecords, restoreGoalBranch, readGoalRecords, writeGoalRecord } from "../../lib/git.mjs";
 
 const sh = (cwd, ...a) => execFileSync("git", ["-c", "user.email=t@t.t", "-c", "user.name=t", ...a], { cwd, encoding: "utf8" }).trim();
 function repo() {
@@ -20,19 +20,21 @@ test("F-104: a goal branch editing settings does not change the effective settin
   assert.equal(defaultBranch(d), "main");
   assert.equal(readSettingsFromDefaultBranch(d).verification.maxRounds, 2);
 });
-test("F-107: goal branch created from base; existing refused; a second Factory branch refused", () => {
+test("F-107: goal branch created from base; a replay adopts it; a second Factory branch refused", () => {
   const d = repo();
-  const g = createGoalBranch(d, "g1", "main");
-  assert.equal(g.branch, "factory/g1/main"); assert.equal(g.tip, git(d, "rev-parse", "main"));
-  assert.throws(() => createGoalBranch(d, "g1", "main"), /already exists/);
-  assert.throws(() => createGoalBranch(d, "Bad Goal", "main"), /bad goal id/);
-  assert.throws(() => createGoalBranch(d, "g2", "main"), /only one is allowed at a time/);
+  const g = ensureGoalBranch(d, "g1", "main");
+  assert.equal(g.branch, "factory/g1/main"); assert.equal(g.tip, git(d, "rev-parse", "main")); assert.equal(g.adopted, false);
+  assert.equal(ensureGoalBranch(d, "g1", "main").adopted, true, "a replay adopts the branch it made");
+  assert.throws(() => ensureGoalBranch(d, "Bad Goal", "main"), /bad goal id/);
+  assert.throws(() => ensureGoalBranch(d, "g2", "main"), /only one is allowed at a time/);
   assert.deepEqual(factoryBranches(d), ["factory/g1/main"]);
   assert.equal(git(d, "worktree", "list").split("\n").length, 1);
+  writeFileSync(join(d, "later.txt"), "x"); sh(d, "add", "."); sh(d, "commit", "-qm", "main moved on");
+  assert.throws(() => ensureGoalBranch(d, "g1", "main"), /does not descend from main/);
 });
 test("enterBranch switches the checkout in place, resets to a ref, and refuses uncommitted tracked changes", () => {
   const d = repo(); const base = git(d, "rev-parse", "main");
-  createGoalBranch(d, "g1", "main");
+  ensureGoalBranch(d, "g1", "main");
   assert.equal(enterBranch(d, "factory/g1/main"), base);
   assert.equal(currentBranch(d), "factory/g1/main");
   writeFileSync(join(d, "x.txt"), "x"); sh(d, "add", "."); sh(d, "commit", "-qm", "work"); const tip = git(d, "rev-parse", "HEAD");
@@ -65,7 +67,7 @@ test("F-108: records of another project are ignored on read", () => {
 });
 test("removeGoalBranches returns to the base branch, deletes the goal's branch safely, honors keep, and cleans hidden refs", () => {
   const d = repo(); const base = git(d, "rev-parse", "main");
-  createGoalBranch(d, "g4", "main");
+  ensureGoalBranch(d, "g4", "main");
   enterBranch(d, "factory/g4/main");
   writeFileSync(join(d, "ok.txt"), "ok"); sh(d, "add", "."); sh(d, "commit", "-qm", "work");
   const tip = pinGoalRef(d, "g4", "tip", "factory/g4/main");
@@ -82,7 +84,7 @@ test("removeGoalBranches returns to the base branch, deletes the goal's branch s
 });
 test("F-701, F-702: restoreGoalBranch rolls the checked-out goal branch back and keeps the discarded commit reachable", () => {
   const d = repo(); const base = git(d, "rev-parse", "main");
-  createGoalBranch(d, "g5", "main"); enterBranch(d, "factory/g5/main");
+  ensureGoalBranch(d, "g5", "main"); enterBranch(d, "factory/g5/main");
   writeFileSync(join(d, "f1.txt"), "v1"); sh(d, "add", "."); sh(d, "commit", "-qm", "pkg1");
   const tip1 = pinGoalRef(d, "g5", "tip", "factory/g5/main");
   writeFileSync(join(d, "bad.txt"), "oops"); sh(d, "add", "."); sh(d, "commit", "-qm", "bad");

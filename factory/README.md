@@ -137,7 +137,7 @@ A question left unanswered is asked once more, as `<gate>-reminder`, after `limi
 | Uncommitted changes to tracked files, a `factory/*` branch, or a Factory worktree in the project folder | recurring, webhook, intake | Skipped before anything is claimed or started, so an issue is never left claimed |
 | You worked in the project within `limits.ownerIdleMinutes` | recurring, webhook, intake | Skipped |
 | A provider below its usage reserve (`limits.quotaReservePercent`): authors, verifiers and the closing reviewer | recurring, webhook, intake | Skipped |
-| The monitor's provider below its usage reserve | monitor | Skipped |
+| The monitor's provider below its usage reserve | monitor | Held. The next audit covers the time it waited. |
 | A self-improvement reviewer below its usage reserve | the closing review | The next reviewer in the chain runs instead |
 | Manual starts | — | Never held for usage; the plan question shows current usage, including the closing reviewer's |
 

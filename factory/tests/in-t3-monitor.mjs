@@ -30,6 +30,14 @@ try {
   const ledger = join(proj, ".agents", "factory-monitor", "ledger.jsonl"), work = join(proj, ".agents", "factory-monitor", "monitor-demo");
   const skipped = () => h.cli("workflow", "list", "--status", "skipped").stdout;
 
+  // F-809: usage below the reserve holds the audit too, and the window keeps its start.
+  const usage = join(h.base, "caches", "factory-test-usage.json"); mkdirSync(join(h.base, "caches"), { recursive: true });
+  writeFileSync(usage, JSON.stringify({ instanceId: "devReplay", usageLimits: { checkedAt: new Date().toISOString(), windows: [{ id: "w", label: "Weekly", usedPercent: 99 }] } }));
+  monitor("run-now");
+  const keptSince = () => { try { const v = JSON.parse(JSON.parse(state())[0].value); return v.lastStatus === "held" && v.lastCheckedAt < Date.now() - 60 * 60000; } catch { return false; } };
+  note("short usage holds the audit and keeps its window", await waitFor(() => /held: devReplay Weekly window has 1% left/.test(skipped())) && keptSince() && audits() === 0, skipped() + state());
+  rmSync(usage);
+
   setActive(busy); monitor("run-now");
   note("an active goal holds the audit at no model cost", await waitFor(() => /held: another goal is active/.test(skipped())) && audits() === 0, skipped() + state());
 

@@ -35,6 +35,7 @@ test("bad commit, hash, enum and escaping evidence path are rejected", () => {
 });
 test("secret-looking values are refused, unknown type is refused", () => {
   assert.throws(() => validateRecord("Decision", { ...GOOD.Decision, choice: "ghp_" + "x".repeat(30) }), /secret/);
+  validateRecord("Decision", { ...GOOD.Decision, choice: "token=[REDACTED]" });
   assert.throws(() => validateRecord("Nope", {}), /unknown record type/);
 });
 test("id helper", () => { assert.ok(isId("revision", "R12")); assert.ok(!isId("revision", "R")); assert.ok(isId("criterionId", "AC-1.2")); });

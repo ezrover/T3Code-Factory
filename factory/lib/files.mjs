@@ -15,3 +15,10 @@ export function outputPath(root, ...parts) {
   }
   return target;
 }
+
+/** A repository path with forward slashes and no leading "./". */
+export const normal = (path) => String(path).replaceAll("\\", "/").replace(/^\.\//, "");
+/** Is this file one of the scope's paths, or inside one of its folders? */
+export const inScope = (file, scope) => scope.map(normal).some((s) => normal(file) === s || normal(file).startsWith(s.endsWith("/") ? s : `${s}/`));
+/** Do two lists of paths share a file or folder? */
+export const overlaps = (a, b) => a.some((x) => inScope(x, b)) || b.some((x) => inScope(x, a));

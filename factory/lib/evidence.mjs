@@ -70,3 +70,14 @@ export function checkEntry(goalDir, entry) {
   try { const rp = realpathSync(p), rd = realpathSync(goalDir); if (!rp.startsWith(rd + sep)) return { ok: false, reason: "path escapes the goal folder through a link" }; } catch { return { ok: false, reason: "file missing" }; }
   return sha256File(p) === entry.sha256 ? { ok: true } : { ok: false, reason: "hash mismatch" };
 }
+
+/** The first evidence entry in a goal's manifests that no longer matches its file, or "". */
+export function brokenEvidence(goalDir) {
+  for (const f of readdirSync(goalDir).filter((x) => x.endsWith("-evidence.json"))) {
+    for (const e of JSON.parse(readFileSync(outputPath(goalDir, f), "utf8")).record.entries) {
+      const c = checkEntry(goalDir, e);
+      if (!c.ok) return `${e.path}: ${c.reason}`;
+    }
+  }
+  return "";
+}

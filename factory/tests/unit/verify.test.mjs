@@ -32,6 +32,7 @@ test("F-405 a failed verdict blocks; a result for another commit is inconclusive
 });
 test("F-209 out-of-scope and settings edits are detected", () => {
   assert.deepEqual(outOfScope(["src/a.ts", "docs/x.md", ".factory.json", "srcx/b.ts"], ["src/"]), ["docs/x.md", ".factory.json", "srcx/b.ts"]);
+  assert.deepEqual(outOfScope([".\\.factory.json", "./src/a.ts"], [".factory.json", "src"]), [".factory.json"], "the settings file is outside however it is written");
 });
 
 test("finding 6: a pass signal without evidence does not count", () => {
