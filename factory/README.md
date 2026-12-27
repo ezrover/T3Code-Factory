@@ -127,7 +127,7 @@ A question left unanswered is asked once more, as `<gate>-reminder`, after `limi
 
 | Check | Applies to | Result |
 |---|---|---|
-| Another goal active in the project, or the same `goalId` already active | every start | Refused: "another goal is active in this project". Recurring and webhook starts are skipped before they begin. A monitor that queues goals holds its audit, and later covers the time it waited. |
+| Another goal active in the project, or the same `goalId` already active | every start | Refused: "another goal is active in this project". Recurring and webhook starts are skipped before they begin. A monitor in `factory` or `apply` mode holds its audit, and later covers the time it waited. |
 | Uncommitted changes to tracked files, a leftover `factory/*` branch, or a Factory worktree | every start | Refused, with the reason |
 | An existing goal branch that doesn't come from the base branch | every start | Refused |
 | Project runtime mode above the approved mode | every agent launch, and the monitor audit | Launch refused |
