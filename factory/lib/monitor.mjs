@@ -9,7 +9,7 @@ import { RUNTIME_MODES } from "./settings.mjs";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,30}$/;
 const FINGERPRINT = /^[a-z0-9][a-z0-9_-]{1,64}$/;
-const MODES = ["factory", "propose"];
+const MODES = ["factory", "propose", "apply"];
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const strList = (v, field, { nonEmpty = false } = {}) => {
   if (v === undefined) return [];
@@ -81,7 +81,7 @@ export function parseMonitorConfig(raw) {
   };
   const intervalMinutes = raw.intervalHours === undefined ? minutes("intervalMinutes", 60) : Math.round(minutes("intervalHours") * 60);
   const lookbackMinutes = minutes("lookbackMinutes", Math.max(intervalMinutes + 10, 70));
-  const auditTimeoutMinutes = minutes("auditTimeoutMinutes", 25);
+  const auditTimeoutMinutes = minutes("auditTimeoutMinutes", mode === "apply" ? 45 : 25);
   const enabled = raw.enabled ?? true;
   if (typeof enabled !== "boolean") throw new Error(`monitor ${name}: enabled must be true or false`);
   if (raw.modelOptions !== undefined && raw.options !== undefined) {
@@ -204,24 +204,41 @@ export function renderCollectorCommand(cmd, vars) {
   return cmd.map((arg) => arg.replace(/\{(projectPath|inventoryFile|eventsFile|outDir)\}/g, (_, k) => String(vars[k] ?? "")));
 }
 
-/** Build the focused, read-only audit prompt for one monitored project. */
+/** Build the audit prompt for one monitored project (read-only for factory/propose; apply-in-place for apply). */
 export function buildMonitorPrompt({ monitor, activeThreads, inventoryPath = "", eventsPath = "", collectorError = "", ledgerPath = "", knownFingerprints = [], windowStart, windowEnd, workDir }) {
   const threadLines = activeThreads.map((t) =>
     `- \`${t.threadId}\` | ${t.status}${t.settled ? " (settled)" : ""} | ${t.providerInstanceId}/${t.model} | items=${t.itemCount} | updated=${t.updatedAt} | ${t.title}`
   ).join("\n");
   const skipList = knownFingerprints.slice(-40).join(", ") || "none";
   const excluded = monitor.excludePaths.length ? monitor.excludePaths.join(", ") : "none";
-  return `You are running an automated active-thread self-improvement audit (${cadenceOf(monitor)}) for project "${monitor.name}" (${monitor.projectPath}).
-
-WINDOW: ${windowStart} to ${windowEnd}
-
-RULES (STRICT):
-1. Load and follow the \`${monitor.skill}\` skill${monitor.skillPath ? ` at ${monitor.skillPath}` : ""}.
+  const isApply = monitor.mode === "apply";
+  const header = isApply
+    ? `You are running an automated active-thread self-improvement audit and apply-in-place run (${cadenceOf(monitor)}) for project "${monitor.name}" (${monitor.projectPath}).`
+    : `You are running an automated active-thread self-improvement audit (${cadenceOf(monitor)}) for project "${monitor.name}" (${monitor.projectPath}).`;
+  const rules = isApply
+    ? `1. Load and follow the \`${monitor.skill}\` skill${monitor.skillPath ? ` at ${monitor.skillPath}` : ""}.
+2. APPLY IN PLACE: Apply each confirmed finding that removes, simplifies, or reorders machinery, or fixes a concrete bug, directly in place on the current checkout (no worktrees, no new branch). Do NOT apply findings that add a new gate, hook, check, or receipt, touch authorization, secrets, deployment, or published artifacts, or change an owner-approved look, sound, or external contract — report those with \`"status": "proposed"\` instead. Never edit another thread's uncommitted work, and do not commit or push unless the project's own rules explicitly require it. Write temporary files only in ${workDir} and delete them when you finish.
+3. Verify each applied change on its original failing case with targeted checks before finishing, and run one fresh review of the whole change if the skill calls for it.
+4. Focus specifically on the active and recently completed T3 Code threads below, looking for concrete, evidence-backed bugs, redundancies, failed tools, broken scripts, and skill improvements.
+5. Respect the project's AGENTS.md and QUALITY.md (targeted checks only; default posture is remove or simplify rather than adding new machinery).
+6. Never edit or propose changes inside excluded live paths: ${excluded}.
+7. Skip any issue already tracked in ${ledgerPath} (known fingerprints: ${skipList}).`
+    : `1. Load and follow the \`${monitor.skill}\` skill${monitor.skillPath ? ` at ${monitor.skillPath}` : ""}.
 2. READ-ONLY AUDIT: Do NOT edit, create, delete, stage, commit, or push any repository or harness file. Do NOT spawn subagents, message other threads, or interfere with running production work. If you need temporary files, write them only in ${workDir} and delete them when you finish.
 3. Focus specifically on the active and recently completed T3 Code threads below, looking for concrete, evidence-backed bugs, redundancies, failed tools, broken scripts, and skill improvements.
 4. Respect the project's AGENTS.md and QUALITY.md (targeted checks only; default posture is remove or simplify rather than adding new machinery).
 5. Never propose changes inside excluded live paths: ${excluded}.
-6. Skip any issue already tracked in ${ledgerPath} (known fingerprints: ${skipList}).
+6. Skip any issue already tracked in ${ledgerPath} (known fingerprints: ${skipList}).`;
+  const statusLine = isApply ? `\n      "status": "applied",` : "";
+  const messageDesc = isApply
+    ? "What was changed and verified (for status=applied), or bounded instructions (for status=proposed)"
+    : "Bounded implementation instructions for a Factory package author";
+  return `${header}
+
+WINDOW: ${windowStart} to ${windowEnd}
+
+RULES (STRICT):
+${rules}
 
 ACTIVE / RECENT T3 CODE THREADS (${activeThreads.length}):
 ${threadLines}
@@ -231,19 +248,19 @@ ${inventoryPath ? `- Inventory JSON: ${inventoryPath}\n- Events JSONL: ${eventsP
 ${collectorError ? `- Collector failed (treat this as a candidate defect to inspect): ${collectorError}` : ""}
 
 OUTPUT CONTRACT:
-Return at most 5 ranked, high-value, verified findings (or an empty list if nothing new and actionable turned up).
+Return at most 5 ranked, high-value, verified findings (or an empty list if nothing new and actionable turned up).${isApply ? ' Set `"status"` to `"applied"` for findings you applied and verified, or `"proposed"` for findings held for owner approval.' : ""}
 End your final reply with ONE fenced \`\`\`json block matching this exact shape:
 \`\`\`json
 {
   "findings": [
     {
-      "fingerprint": "short-stable-slug",
+      "fingerprint": "short-stable-slug",${statusLine}
       "title": "Plain-English title of the fix",
       "summary": "What failed, exact evidence (thread/file/line/counts), measured cost, and the no-new-machinery alternative",
       "criterion": "Observable acceptance check that proves the fix worked",
       "fileScope": ["relative/path/to/file"],
       "checks": ["targeted verification command"],
-      "message": "Bounded implementation instructions for a Factory package author"
+      "message": "${messageDesc}"
     }
   ]
 }
@@ -261,7 +278,7 @@ export function tryParseMonitorFindings(threadShowOutput, opts) {
 }
 
 /** Extract, validate, deduplicate, and scope-check findings from the audit agent's final reply. */
-export function parseMonitorFindings(threadShowOutput, { knownFingerprints = new Set(), excludePaths = [] } = {}) {
+export function parseMonitorFindings(threadShowOutput, { knownFingerprints = new Set(), excludePaths = [], mode = "factory" } = {}) {
   const blocks = [...replyIn(threadShowOutput).matchAll(/```json\s*([\s\S]*?)```/gi)].map((m) => m[1]);
   if (blocks.length === 0) throw new Error("monitor audit reply contained no JSON findings block");
   const parsed = JSON.parse(blocks.at(-1));
@@ -282,7 +299,11 @@ export function parseMonitorFindings(threadShowOutput, { knownFingerprints = new
     if (!title || !summary || !criterion || !message || scope.length === 0 || scope.some((p) => !safeRelPath(p))) continue;
     if (excludePaths.length > 0 && overlaps(scope, excludePaths)) { skippedExcluded.push(fp); continue; }
     seen.add(fp);
-    findings.push({ fingerprint: fp, title, summary, criterion, fileScope: scope, checks, message });
+    const finding = { fingerprint: fp, title, summary, criterion, fileScope: scope, checks, message };
+    if (mode === "apply") {
+      finding.status = String(item.status ?? "").trim().toLowerCase() === "proposed" ? "proposed" : "applied";
+    }
+    findings.push(finding);
   }
   if (!findings.length && parsed.findings.length > skippedDuplicates.length + skippedExcluded.length) throw new Error("The audit returned only invalid findings. Check the audit reply and retry.");
   return { findings, skippedDuplicates, skippedExcluded };
@@ -319,27 +340,34 @@ export function buildMonitorGoalPayload({ monitor, findings, nowMs = Date.now() 
   return payload;
 }
 
-/** Format a human-readable Markdown proposal file for audit records and propose-only mode. */
+/** Format a human-readable Markdown report for audit records, propose-only mode, and apply mode. */
 export function formatProposalsMarkdown({ monitor, activeThreads, findings, nowIso }) {
+  const isApply = monitor.mode === "apply";
+  const applied = isApply ? findings.filter((f) => f.status === "applied").length : 0;
   const lines = [
-    `# Self-Improvement Proposals (${monitor.name}, ${cadenceOf(monitor)})`,
+    isApply
+      ? `# Self-Improvement Run Report (${monitor.name}, ${cadenceOf(monitor)})`
+      : `# Self-Improvement Proposals (${monitor.name}, ${cadenceOf(monitor)})`,
     ``,
     `- Checked at: ${nowIso}`,
     `- Project: ${monitor.projectPath}`,
     `- Active/recent threads inspected: ${activeThreads.length}`,
-    `- New verified findings: ${findings.length}`,
+    isApply
+      ? `- Findings: ${findings.length} (${applied} applied, ${findings.length - applied} proposed)`
+      : `- New verified findings: ${findings.length}`,
     ``,
   ];
   findings.forEach((f, i) => {
     lines.push(`## ${i + 1}. ${f.title} (\`${f.fingerprint}\`)`);
     lines.push(``);
+    if (isApply && f.status) lines.push(`- **Disposition:** \`${f.status}\``);
     lines.push(`- **File scope:** ${f.fileScope.map((p) => `\`${p}\``).join(", ")}`);
     lines.push(`- **Acceptance criterion:** ${f.criterion}`);
     if (f.checks.length) lines.push(`- **Checks:** ${f.checks.map((c) => `\`${c}\``).join("; ")}`);
     lines.push(``);
     lines.push(f.summary);
     lines.push(``);
-    lines.push(`**Proposed task:** ${f.message}`);
+    lines.push(`${isApply && f.status === "applied" ? "**Changes / verification:**" : "**Proposed task:**"} ${f.message}`);
     lines.push(``);
   });
   return lines.join("\n");

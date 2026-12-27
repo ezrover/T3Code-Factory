@@ -1,5 +1,5 @@
 // Active-thread self-improvement monitor across configured projects.
-// Zero-LLM check skips idle projects; active projects run a read-only self-improve audit and queue gated Factory fixes.
+// Zero-LLM check skips idle projects; active projects run a self-improve audit (propose, queue gated Factory fixes, or apply in place).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execText, selfRunner, settingsPath, t3Home } from "./factory-lib/cli.mjs";
@@ -79,8 +79,8 @@ export default workflow(
         const activeRaw = yield* store.entry("factory/active", Schema.String).get;
         const activeList: any[] = Option.isSome(activeRaw) ? JSON.parse(activeRaw.value) : [];
         const own = activeList.some((f) => f.projectPath === m.projectPath && String(f.goalId).startsWith(monitorGoalPrefix(m.name)));
-        // One goal at a time per project, so findings could not be queued now.
-        const busy = own ? "a previous monitor Factory run is still open" : m.mode === "factory" ? activeGoalReason(activeList, m.projectPath) : "";
+        // One goal/writer at a time per project: factory and apply modes hold while another goal is active.
+        const busy = own ? "a previous monitor Factory run is still open" : (m.mode === "factory" || m.mode === "apply") ? activeGoalReason(activeList, m.projectPath) : "";
         if (busy) return yield* hold(busy);
         const rows = yield* Effect.tryPromise(() => listThreads(selfRunner(m.projectPath)));
         if (selectRunningMonitors(rows, m.name).length > 0) return no("a previous monitor audit thread is still running");
@@ -155,7 +155,7 @@ export default workflow(
 
       const outcome = yield* step(`dispatch-${m.name}`, { returns: Schema.String }, Effect.gen(function* () {
         const known = existingFingerprints(readLedger(m.ledgerFile));
-        const parsed = tryParseMonitorFindings(audit.text, { knownFingerprints: known, excludePaths: m.excludePaths });
+        const parsed = tryParseMonitorFindings(audit.text, { knownFingerprints: known, excludePaths: m.excludePaths, mode: m.mode });
         const stateKey = store.entry(`factory/monitor-state/${m.name}`, Schema.String);
         // An unreadable reply is reported and the same threads are audited again next time: lastCheckedAt stays.
         if (!parsed.ok) return `audit reply unreadable (${parsed.reason}); thread ${audit.threadId}; nothing dispatched`;
@@ -180,11 +180,19 @@ export default workflow(
           yield* Effect.tryPromise(() => startGoal(payload));
           goalId = payload.goalId;
           note = `started Factory goal ${goalId} (${parsed.findings.length} package(s), waiting at gate-plan); proposals at ${reportPath}`;
+        } else if (m.mode === "apply") {
+          const applied = parsed.findings.filter((f) => f.status === "applied").length;
+          const proposed = parsed.findings.length - applied;
+          note = proposed > 0
+            ? `applied ${applied} finding(s), proposed ${proposed} -> ${reportPath}`
+            : `applied ${applied} finding(s) -> ${reportPath}`;
         }
+        const statusFor = (f: any) => (goalId ? "queued-factory" : m.mode === "apply" && f.status === "applied" ? "applied" : "proposed");
+        const lastStatus = goalId ? "queued-factory" : m.mode === "apply" && parsed.findings.some((f) => f.status === "applied") ? "applied" : "proposed";
         appendLedger(m.ledgerFile, parsed.findings.map((f) => ({
           fingerprint: f.fingerprint,
           title: f.title,
-          status: goalId ? "queued-factory" : "proposed",
+          status: statusFor(f),
           firstSeenAt: nowIso,
           lastSeenAt: nowIso,
           auditThread: audit.threadId,
@@ -192,7 +200,7 @@ export default workflow(
           reportPath,
           threadIds: activeThreads.map((t) => t.threadId),
         })));
-        yield* stateKey.set(JSON.stringify({ lastCheckedAt: nowMs, lastStatus: goalId ? "queued-factory" : "proposed", lastAuditThread: audit.threadId, lastGoalId: goalId, reportPath }));
+        yield* stateKey.set(JSON.stringify({ lastCheckedAt: nowMs, lastStatus, lastAuditThread: audit.threadId, lastGoalId: goalId, reportPath }));
         return note;
       }));
 

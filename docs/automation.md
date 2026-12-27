@@ -52,6 +52,7 @@ How an issue is taken:
 `factory-monitor` ticks every hour. For each registered project that is due, it reads that project's active and recently finished threads. If there are none, the check ends at no model cost. If there are some, it starts one audit thread to look for concrete, evidence-backed bugs, failed tools, broken scripts and skill improvements. New findings are recorded in a ledger so they're never reported twice. Then, depending on `mode`:
 - **`factory`** (the default): it queues a Factory goal, `mon-<name>-<time>`, with one package per finding, which waits at the plan question.
 - **`propose`**: it only writes a proposals file.
+- **`apply`**: the audit thread applies confirmed simplification and bug-fix findings directly in place on the current checkout (no worktrees, no new branch, never touching `excludePaths`), verifies them with targeted checks, and leaves findings that add new gates, hooks, secrets, or published/style changes as `proposed` in the run report and ledger.
 
 1. Write a config file, for example `monitor.json`:
    ```json
@@ -81,10 +82,10 @@ How an issue is taken:
 | `provider`, `model` | required | The model for the audit and for any goal it queues. |
 | `options` or `modelOptions` | `[]` | Model option strings (use one of the two names, not both). |
 | `runtimeMode` | `""` | `approval-required`, `auto-accept-edits`, `auto` or `full-access`. Empty uses the project's `agents.permissionMode`. |
-| `mode` | `factory` | `factory` or `propose`. |
+| `mode` | `factory` | `factory`, `propose`, or `apply`. |
 | `intervalHours` or `intervalMinutes` | 60 minutes | How often the project is checked (use one, not both). The monitor ticks once an hour, so `add` refuses anything under 60 minutes. |
 | `lookbackMinutes` | the interval plus 10, at least 70 | How far back to look for recent threads. |
-| `auditTimeoutMinutes` | `25` | How long the audit thread may take. |
+| `auditTimeoutMinutes` | `25` (`45` in `apply` mode) | How long the audit thread may take. |
 | `baseBranch` | `main` | Base branch for queued goals. |
 | `excludePaths` | `[]` | Findings that touch these paths are dropped. |
 | `skill`, `skillPath` | `self-improve`, `""` | The skill the audit agent follows. It isn't bundled with the Factory: name one that the audit's provider can load, or give its path. |
@@ -96,7 +97,7 @@ How an issue is taken:
 A project is skipped at no model cost when:
 - it isn't due yet;
 - an earlier monitor goal or audit is still open;
-- another goal is active in the project and `mode` is `factory`. The audit is held, and once the goal ends it covers the whole time it waited;
+- another goal is active in the project and `mode` is `factory` or `apply`. The audit is held, and once the goal ends it covers the whole time it waited;
 - it has no active or recent threads;
 - the monitor's provider is below its usage reserve.
 

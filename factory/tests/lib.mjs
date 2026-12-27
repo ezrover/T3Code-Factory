@@ -34,7 +34,14 @@ export async function startHarness({ t3: t3rel, port = 3999, replaySrc, extraSet
           else if (asked.includes("independent verifier")) reply = "Checked the commit.\\nVERDICT: pass";
           else if (asked.includes("self-improvement audit")) {
             if (NodeFS.existsSync(session.cwd + "/slow-audit")) execFileSync("sleep", ["15"]);
-            reply = "Audited.\\n\`\`\`json\\n" + JSON.stringify({ findings: [{ fingerprint: "fix-one", title: "Fix one", summary: "seen", criterion: "one works", fileScope: ["one.txt"], checks: [], message: "write-file:one.txt" }] }) + "\\n\`\`\`";
+            if (asked.includes("APPLY IN PLACE")) {
+              reply = "Applied and reported.\\n\`\`\`json\\n" + JSON.stringify({ findings: [
+                { fingerprint: "fix-applied", status: "applied", title: "Fix applied", summary: "seen", criterion: "fixed", fileScope: ["one.txt"], checks: [], message: "applied in place" },
+                { fingerprint: "fix-needs-approval", status: "proposed", title: "Needs approval", summary: "seen", criterion: "approved", fileScope: ["two.txt"], checks: [], message: "ask owner" },
+              ] }) + "\\n\`\`\`";
+            } else {
+              reply = "Audited.\\n\`\`\`json\\n" + JSON.stringify({ findings: [{ fingerprint: "fix-one", title: "Fix one", summary: "seen", criterion: "one works", fileScope: ["one.txt"], checks: [], message: "write-file:one.txt" }] }) + "\\n\`\`\`";
+            }
           }
           else {
             const named = /write-file:([a-z0-9._-]+)/.exec(asked)?.[1];

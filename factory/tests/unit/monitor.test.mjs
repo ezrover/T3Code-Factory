@@ -294,3 +294,43 @@ test("F-913 the monitor's working folder is ignored by git, keeps proposals and 
   assert.deepEqual(readdirSync(work).sort(), [".gitignore", "inventory-mine.json", "proposals-1.md"]);
   assert.equal(execFileSync("git", ["status", "--porcelain", "-uall"], { cwd: dir, encoding: "utf8" }), "");
 });
+
+test("F-913: apply mode validates config, builds apply-in-place prompt, parses applied/proposed findings, and formats run report", () => {
+  const m = parseMonitorConfig({ ...baseMonitor, mode: "apply", intervalHours: 24 });
+  assert.equal(m.mode, "apply");
+  assert.equal(m.intervalMinutes, 1440);
+  assert.equal(formatInterval(m.intervalMinutes), "24h");
+  assert.equal(m.auditTimeoutMinutes, 45);
+  assert.equal(parseMonitorConfig({ ...baseMonitor, mode: "apply", auditTimeoutMinutes: 60 }).auditTimeoutMinutes, 60);
+
+  const threads = [{ threadId: "t1", title: "Run 1", status: "completed", providerInstanceId: "claudeAgent", model: "claude-sonnet-5-5", updatedAt: "2026-12-08T17:40:00Z", settled: true, itemCount: 8 }];
+  const prompt = buildMonitorPrompt({ monitor: m, activeThreads: threads, ledgerPath: "/repo/.agents/ledger.jsonl", knownFingerprints: ["old-one"], windowStart: "2026-12-07T17:40:00Z", windowEnd: "2026-12-08T17:40:00Z", workDir: "/repo/.agents/work" });
+  assert.match(prompt, /APPLY IN PLACE/);
+  assert.match(prompt, /no worktrees, no new branch/);
+  assert.match(prompt, /"status": "applied"/);
+  assert.doesNotMatch(prompt, /READ-ONLY AUDIT/);
+
+  const reply = `[assistant]\nDone.\n\`\`\`json\n${JSON.stringify({
+    findings: [
+      { fingerprint: "fix-bug", status: "applied", title: "Fix parser bug", summary: "Evidence", criterion: "Test passes", fileScope: ["src/a.js"], checks: ["npm test"], message: "Applied fix and ran npm test" },
+      { fingerprint: "add-gate", status: "proposed", title: "Add release gate", summary: "Evidence", criterion: "Gate runs", fileScope: ["src/b.js"], checks: [], message: "Needs owner approval" },
+      { fingerprint: "default-applied", title: "Simplify helper", summary: "Evidence", criterion: "Helper simplified", fileScope: ["src/c.js"], checks: [], message: "Removed unused branch" },
+      { fingerprint: "live-blocked", status: "applied", title: "Excluded path", summary: "Evidence", criterion: "Blocked", fileScope: ["channels/live.json"], checks: [], message: "Should be dropped" },
+    ],
+  })}\n\`\`\``;
+  const parsed = parseMonitorFindings(reply, { excludePaths: ["channels/"], mode: "apply" });
+  assert.deepEqual(parsed.findings.map((f) => [f.fingerprint, f.status]), [
+    ["fix-bug", "applied"],
+    ["add-gate", "proposed"],
+    ["default-applied", "applied"],
+  ]);
+  assert.deepEqual(parsed.skippedExcluded, ["live-blocked"]);
+
+  const report = formatProposalsMarkdown({ monitor: m, activeThreads: threads, findings: parsed.findings, nowIso: "2026-12-08T17:40:00Z" });
+  assert.match(report, /# Self-Improvement Run Report \(demo, every 24h\)/);
+  assert.match(report, /2 applied, 1 proposed/);
+  assert.match(report, /\*\*Disposition:\*\* `applied`/);
+  assert.match(report, /\*\*Disposition:\*\* `proposed`/);
+  assert.match(report, /\*\*Changes \/ verification:\*\* Applied fix and ran npm test/);
+  assert.match(report, /\*\*Proposed task:\*\* Needs owner approval/);
+});

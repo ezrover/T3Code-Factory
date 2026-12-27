@@ -57,6 +57,22 @@ try {
   monitor("run-now");
   note("its own open goal holds the next audit", await waitFor(() => /held: a previous monitor Factory run is still open/.test(skipped())) && audits() === 2 && /held/.test(state()), skipped() + state());
   note("the monitor's working folder is invisible to git", !/monitor-demo/.test(git(proj, "status", "--porcelain", "-uall").stdout), git(proj, "status", "--porcelain", "-uall").stdout);
+
+  // apply mode: holds while another goal is active, then runs in place without queuing a Factory goal and records applied/proposed in the ledger.
+  monitor("remove", "demo");
+  const applyLedger = join(proj, ".agents", "factory-monitor", "apply-ledger.jsonl");
+  const applyConfig = join(h.root, "monitor-apply.json");
+  writeFileSync(applyConfig, JSON.stringify({ name: "demo-apply", projectPath: proj, projectId: pid, provider: "devReplay", model: "showcase", runtimeMode: "auto-accept-edits", mode: "apply", intervalHours: 24, ledgerFile: applyLedger }));
+  monitor("add", applyConfig);
+  setActive(busy); monitor("run-now");
+  const applyState = () => {
+    try { const entries = JSON.parse(state()); const hit = entries.find((e) => e.key === "factory/monitor-state/demo-apply"); return hit ? JSON.parse(hit.value) : null; } catch { return null; }
+  };
+  note("apply mode holds while another goal is active", await waitFor(() => applyState()?.lastStatus === "held"), state());
+  setActive([]); monitor("run-now");
+  note("apply mode runs without queuing a goal and records applied/proposed", await waitFor(() => applyState()?.lastStatus === "applied"), state());
+  const applyRows = existsSync(applyLedger) ? readFileSync(applyLedger, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
+  note("apply ledger records both dispositions", applyRows.length === 2 && applyRows[0].status === "applied" && applyRows[1].status === "proposed" && applyRows.every((r) => !r.goalId), JSON.stringify(applyRows));
 } finally { h.stop(); }
 console.log(JSON.stringify(out, null, 2));
 if (out.some((o) => !o.ok)) process.exit(1);

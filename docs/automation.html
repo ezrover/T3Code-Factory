@@ -171,6 +171,12 @@ Factory goal, <code>mon-&lt;name&gt;-&lt;time&gt;</code>, with one
 package per finding, which waits at the plan question.</li>
 <li><strong><code>propose</code></strong>: it only writes a proposals
 file.</li>
+<li><strong><code>apply</code></strong>: the audit thread applies
+confirmed simplification and bug-fix findings directly in place on the
+current checkout (no worktrees, no new branch, never touching
+<code>excludePaths</code>), verifies them with targeted checks, and
+leaves findings that add new gates, hooks, secrets, or published/style
+changes as <code>proposed</code> in the run report and ledger.</li>
 </ul>
 <ol type="1">
 <li><p>Write a config file, for example <code>monitor.json</code>:</p>
@@ -241,7 +247,8 @@ or not it is due.</p></li>
 <tr>
 <td><code>mode</code></td>
 <td><code>factory</code></td>
-<td><code>factory</code> or <code>propose</code>.</td>
+<td><code>factory</code>, <code>propose</code>, or
+<code>apply</code>.</td>
 </tr>
 <tr>
 <td><code>intervalHours</code> or <code>intervalMinutes</code></td>
@@ -257,7 +264,7 @@ minutes.</td>
 </tr>
 <tr>
 <td><code>auditTimeoutMinutes</code></td>
-<td><code>25</code></td>
+<td><code>25</code> (<code>45</code> in <code>apply</code> mode)</td>
 <td>How long the audit thread may take.</td>
 </tr>
 <tr>
@@ -307,8 +314,8 @@ their threads.</td>
 <li>it isn't due yet;</li>
 <li>an earlier monitor goal or audit is still open;</li>
 <li>another goal is active in the project and <code>mode</code> is
-<code>factory</code>. The audit is held, and once the goal ends it
-covers the whole time it waited;</li>
+<code>factory</code> or <code>apply</code>. The audit is held, and once
+the goal ends it covers the whole time it waited;</li>
 <li>it has no active or recent threads;</li>
 <li>the monitor's provider is below its usage reserve.</li>
 </ul>
